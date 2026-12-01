@@ -91,3 +91,43 @@ export function intervaloDias(p: Periodo): [string, string] {
   if (p === "30d") return [diaBR(-29), diaBR(0)];
   return [diaBR(0).slice(0, 8) + "01", diaBR(0)];
 }
+
+export type ResumoDados = {
+  faturamento_bruto: number;
+  taxas: number;
+  custo_produtos: number;
+  imposto_venda: number;
+  gasto: number;
+  imposto_meta: number;
+  vendas: number;
+  upsells: number;
+  faturamento_upsell: number;
+  pix_gerados: number;
+  pix_gerados_pagos: number;
+  pendentes: number;
+  pendentes_valor: number;
+  expirados: number;
+  expirados_valor: number;
+  funil: { impressoes: number; cliques: number; conversas: number; contatos: number; pix: number; vendas: number };
+  por_produto: { nome: string; vendas: number; valor: number }[];
+  por_fonte: { fonte: "meta" | "organico"; vendas: number; valor: number }[];
+  por_dia_semana: number[];
+  por_hora: number[];
+};
+
+export type FiltrosResumo = { periodo: Periodo; conta: string; fonte: "" | "meta" | "organico"; produto: string };
+
+/** Resumo estilo Utmify (cartões, gráficos e funil), calculado no banco. */
+export async function resumo(f: FiltrosResumo, campanhas: string[]) {
+  const [ini, fim] = intervaloDias(f.periodo);
+  const { data, error } = await createClient().rpc("resumo_trafego", {
+    p_inicio: ini,
+    p_fim: fim,
+    p_conta: f.conta || null,
+    p_fonte: f.fonte || null,
+    p_produto: f.produto || null,
+    p_campanhas: campanhas.length ? campanhas : null,
+  });
+  if (error) throw error;
+  return data as ResumoDados;
+}

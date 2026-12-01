@@ -268,16 +268,18 @@ function Orcamento({ linha, nivel, onSalvar }: { linha: Linha; nivel: Nivel; onS
   );
 }
 
-type Aba = "relatorio" | "regras" | "agente" | "conversoes";
+type Aba = "resumo" | "relatorio" | "regras" | "agente" | "conversoes";
 const ABAS_PAGINA: { v: Aba; nome: string }[] = [
-  { v: "relatorio", nome: "📊 Relatório" },
+  { v: "resumo", nome: "📊 Resumo" },
+  { v: "relatorio", nome: "📁 Campanhas" },
   { v: "regras", nome: "⚡ Regras automáticas" },
   { v: "agente", nome: "🤖 Agente IA" },
   { v: "conversoes", nome: "📡 API de Conversões" },
 ];
 
 export function AnunciosCliente() {
-  const [aba, setAba] = useState<Aba>("relatorio");
+  const [aba, setAba] = useState<Aba>("resumo");
+  const [versao, setVersao] = useState(0);
   const { ids: colunasIds, salvar: salvarColunas } = useColunas();
   const [personalizar, setPersonalizar] = useState(false);
   const [ordem, setOrdem] = useState<{ id: string; asc: boolean } | null>(null);
@@ -290,7 +292,7 @@ export function AnunciosCliente() {
   const [filtroStatus, setFiltroStatus] = useState<"" | "ativos" | "pausados">("");
   const [sel, setSel] = useState<Record<Nivel, string[]>>({ campanha: [], conjunto: [], anuncio: [] });
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
-  const [campanhas, setCampanhas] = useState<Linha[] | null>(null);
+  const [, setCampanhas] = useState<Linha[] | null>(null);
   const [emMassa, setEmMassa] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [sincronizando, setSincronizando] = useState(false);
@@ -322,13 +324,13 @@ export function AnunciosCliente() {
   useEffect(() => {
     const a = new URLSearchParams(window.location.search).get("aba");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- aba vinda do link (?aba=agente)
-    if (a === "regras" || a === "agente" || a === "conversoes") setAba(a);
+    if (a === "relatorio" || a === "regras" || a === "agente" || a === "conversoes") setAba(a);
   }, []);
 
   function trocarAba(a: Aba) {
     setAba(a);
     const u = new URL(window.location.href);
-    if (a === "relatorio") u.searchParams.delete("aba");
+    if (a === "resumo") u.searchParams.delete("aba");
     else u.searchParams.set("aba", a);
     window.history.replaceState(null, "", u);
   }
@@ -350,6 +352,7 @@ export function AnunciosCliente() {
       await chamarTrafego({ acao: "sincronizar" });
       await carregarStatus();
       await carregarDados();
+      setVersao((v) => v + 1);
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -394,14 +397,6 @@ export function AnunciosCliente() {
       return true;
     });
   }, [linhas, busca, passaStatus, sel, nivel]);
-
-  /** Campanhas que entram no resumo: as marcadas (ou todas que passam nos filtros). */
-  const campanhasResumo = useMemo(() => {
-    const cs = campanhas ?? [];
-    if (sel.campanha.length) return cs.filter((c) => sel.campanha.includes(c.id));
-    const q = busca.trim().toLowerCase();
-    return cs.filter((c) => passaStatus(c) && (nivel !== "campanha" || !q || c.nome.toLowerCase().includes(q)));
-  }, [campanhas, sel.campanha, busca, passaStatus, nivel]);
 
   const marcados = sel[nivel];
   const todosMarcados = visiveis.length > 0 && visiveis.every((l) => marcados.includes(l.id));
@@ -505,12 +500,23 @@ export function AnunciosCliente() {
       {aba === "agente" && <AbaAgente conectado={status.conectado} />}
       {aba === "conversoes" && <AbaConversoes />}
 
-      {aba === "relatorio" && erro && <p className="text-sm text-vermelho">{erro}</p>}
-      {aba === "relatorio" && status.erro && (
+      {(aba === "relatorio" || aba === "resumo") && erro && <p className="text-sm text-vermelho">{erro}</p>}
+      {(aba === "relatorio" || aba === "resumo") && status.erro && (
         <p className="rounded-xl border border-[#5a4220] bg-[#241b0e] px-4 py-3 text-sm text-laranja">Última atualização com erro: {status.erro}</p>
       )}
 
-      {aba === "relatorio" && !status.conectado && <Conectar onConectado={() => void carregarStatus()} />}
+      {(aba === "relatorio" || aba === "resumo") && !status.conectado && <Conectar onConectado={() => void carregarStatus()} />}
+
+      {aba === "resumo" && status.conectado && (
+        <ResumoTrafego
+          status={status}
+          campanhasMarcadas={sel.campanha}
+          atualizado={quando(status.ultimo_sync)}
+          sincronizando={sincronizando}
+          onAtualizar={sincronizar}
+          versao={versao}
+        />
+      )}
 
       {aba === "relatorio" && status.conectado && config && (
         <Configuracoes
@@ -525,26 +531,6 @@ export function AnunciosCliente() {
 
       {aba === "relatorio" && status.conectado && (
         <>
-          {/* Resumo */}
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-base font-semibold">Resumo</h2>
-            {sel.campanha.length > 0 && (
-              <span className="rounded-full bg-elevado px-2.5 py-0.5 text-xs text-suave">
-                das {sel.campanha.length} campanha{sel.campanha.length > 1 ? "s" : ""} marcada{sel.campanha.length > 1 ? "s" : ""}
-              </span>
-            )}
-            <span className="ml-auto text-xs text-suave">Atualizado {quando(status.ultimo_sync)}</span>
-            <button
-              type="button"
-              onClick={sincronizar}
-              disabled={sincronizando}
-              className="min-h-10 rounded-[10px] bg-limao px-5 text-sm font-bold text-fundo hover:brightness-110 disabled:opacity-60"
-            >
-              {sincronizando ? "Atualizando…" : "Atualizar"}
-            </button>
-          </div>
-          {campanhas === null ? <p className="text-sm text-suave">Carregando…</p> : <ResumoTrafego campanhas={campanhasResumo} />}
-
           <Card>
             {/* abas por nível, com a seleção */}
             <div className="-mx-1 flex flex-wrap items-end gap-1 border-b border-borda" role="tablist" aria-label="Nível">
@@ -588,6 +574,15 @@ export function AnunciosCliente() {
               </a>
               <button type="button" onClick={() => setPersonalizar(true)} className="min-h-10 rounded-[10px] border border-borda bg-fundo px-4 text-sm hover:bg-elevado">
                 ▦ Colunas
+              </button>
+              <button
+                type="button"
+                onClick={sincronizar}
+                disabled={sincronizando}
+                title={`Atualizado ${quando(status.ultimo_sync)}`}
+                className="min-h-10 rounded-[10px] bg-limao px-4 text-sm font-bold text-fundo hover:brightness-110 disabled:opacity-60"
+              >
+                {sincronizando ? "Atualizando…" : "↻ Atualizar"}
               </button>
               {marcados.length > 0 && (
                 <>
@@ -761,7 +756,7 @@ export function AnunciosCliente() {
               </table>
             </div>
             <p className="text-[11px] text-suave">
-              Marque campanhas para ver só os conjuntos e anúncios delas (e o resumo lá em cima passa a ser só delas). Clicar no nome abre direto o nível de baixo. Contatos e vendas vêm do
+              Marque campanhas para ver só os conjuntos e anúncios delas (e a aba Resumo passa a mostrar só elas). Clicar no nome abre direto o nível de baixo. Contatos e vendas vêm do
               robô; o lucro desconta gasto, imposto do Meta, taxa do gateway, imposto sobre venda e custo do produto.
             </p>
           </Card>
