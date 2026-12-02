@@ -1720,6 +1720,11 @@ async function rotasNumeros(db2, donoId, corpo) {
   const configurada = Boolean(base(cfg) && cfg.evolution_apikey);
   if (cfg.dono_admin && cfg.dono_admin !== donoId && acao === "config") return { status: 403, dados: { erro: "sem permissão" } };
   if (acao === "status") {
+    const { data: oficiais } = await db2.from("whatsapp_oficial").select("phone_number_id, token").eq("dono_id", donoId);
+    for (const o of oficiais ?? []) {
+      const r = await graph(o.token, "GET", `/${o.phone_number_id}?fields=display_phone_number,status,platform_type,code_verification_status,name_status,account_mode,quality_rating`).catch((e) => ({ dados: String(e) }));
+      console.log(`[oficial] diag ${o.phone_number_id}: ${JSON.stringify(r.dados).slice(0, 500)}`);
+    }
     let host = null;
     try {
       host = configurada ? new URL(base(cfg)).host : null;
