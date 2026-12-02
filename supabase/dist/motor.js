@@ -2227,6 +2227,30 @@ async function carregarContato(id) {
   const { data } = await db.from("contatos").select(CAMPOS_CONTATO).eq("id", id).maybeSingle();
   return data ? linhaParaContato(data) : null;
 }
+async function funilDoTeste(donoId, contatoId) {
+  const { data: t } = await db.from("testes_ab").select("id, funis, pesos, criado_em").eq("dono_id", donoId).eq("ativo", true).maybeSingle();
+  const teste = t;
+  if (!teste?.funis?.length) return null;
+  const { data: ct } = await db.from("contatos").select("teste_ab_id, variante, criado_em").eq("id", contatoId).maybeSingle();
+  const atual = ct;
+  if (atual?.teste_ab_id === teste.id && atual.variante && teste.funis.includes(atual.variante)) return atual.variante;
+  if (atual?.teste_ab_id && atual.teste_ab_id !== teste.id) return null;
+  if (!atual || new Date(atual.criado_em) < new Date(teste.criado_em)) return null;
+  const pesos = teste.funis.map((_, i) => Math.max(0, Number(teste.pesos?.[i]) || 0));
+  const total = pesos.reduce((a, b) => a + b, 0) || teste.funis.length;
+  let sorteio = Math.random() * total;
+  let escolhido = teste.funis[teste.funis.length - 1];
+  for (let i = 0; i < teste.funis.length; i++) {
+    sorteio -= pesos.some((p) => p > 0) ? pesos[i] : 1;
+    if (sorteio < 0) {
+      escolhido = teste.funis[i];
+      break;
+    }
+  }
+  await db.from("contatos").update({ teste_ab_id: teste.id, variante: escolhido }).eq("id", contatoId);
+  console.log(`[motor ${donoId.slice(0, 6)}] teste A/B: funil ${escolhido.slice(0, 8)}`);
+  return escolhido;
+}
 async function funilPadraoDe(donoId, contato, texto2) {
   const store = criarStore(db, donoId);
   const [{ data: funis }, { data: ct }] = await Promise.all([
@@ -2250,6 +2274,11 @@ async function funilPadraoDe(donoId, contato, texto2) {
         return f;
       }
     }
+  }
+  const ab = await funilDoTeste(donoId, contato.id);
+  if (ab) {
+    const f = await store.funil(ab);
+    if (f) return f;
   }
   if (contato.anuncio_codigo) {
     const { data: an } = await db.from("anuncios").select("funil_id").eq("dono_id", donoId).eq("codigo_rastreio", contato.anuncio_codigo).maybeSingle();

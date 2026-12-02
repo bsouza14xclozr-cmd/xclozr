@@ -53,6 +53,32 @@ async function carregarContato(id: string) {
   return data ? linhaParaContato(data) : null;
 }
 
+/** Funil do teste A/B ativo para este contato: o que ele já sorteou, ou um sorteio novo pelos pesos. */
+async function funilDoTeste(donoId: string, contatoId: string): Promise<string | null> {
+  const { data: t } = await db.from("testes_ab").select("id, funis, pesos, criado_em").eq("dono_id", donoId).eq("ativo", true).maybeSingle();
+  const teste = t as { id: string; funis: string[]; pesos: number[]; criado_em: string } | null;
+  if (!teste?.funis?.length) return null;
+  const { data: ct } = await db.from("contatos").select("teste_ab_id, variante, criado_em").eq("id", contatoId).maybeSingle();
+  const atual = ct as { teste_ab_id: string | null; variante: string | null; criado_em: string } | null;
+  if (atual?.teste_ab_id === teste.id && atual.variante && teste.funis.includes(atual.variante)) return atual.variante;
+  if (atual?.teste_ab_id && atual.teste_ab_id !== teste.id) return null; // já participou de um teste anterior: não reentra
+  if (!atual || new Date(atual.criado_em) < new Date(teste.criado_em)) return null; // só leads novos entram no teste
+  const pesos = teste.funis.map((_, i) => Math.max(0, Number(teste.pesos?.[i]) || 0));
+  const total = pesos.reduce((a, b) => a + b, 0) || teste.funis.length;
+  let sorteio = Math.random() * total;
+  let escolhido = teste.funis[teste.funis.length - 1];
+  for (let i = 0; i < teste.funis.length; i++) {
+    sorteio -= pesos.some((p) => p > 0) ? pesos[i] : 1;
+    if (sorteio < 0) {
+      escolhido = teste.funis[i];
+      break;
+    }
+  }
+  await db.from("contatos").update({ teste_ab_id: teste.id, variante: escolhido }).eq("id", contatoId);
+  console.log(`[motor ${donoId.slice(0, 6)}] teste A/B: funil ${escolhido.slice(0, 8)}`);
+  return escolhido;
+}
+
 async function funilPadraoDe(donoId: string, contato: M.Contato, texto?: string) {
   const store = criarStore(db, donoId);
   // regras de entrada dos funis ativos: anúncio/campanha do Meta ou palavras da 1ª mensagem
@@ -77,6 +103,12 @@ async function funilPadraoDe(donoId: string, contato: M.Contato, texto?: string)
         return f;
       }
     }
+  }
+  // teste A/B ativo: sorteia um funil (e mantém o mesmo para o contato em todas as voltas)
+  const ab = await funilDoTeste(donoId, contato.id);
+  if (ab) {
+    const f = await store.funil(ab);
+    if (f) return f;
   }
   // código de rastreio antigo (anúncios cadastrados à mão)
   if (contato.anuncio_codigo) {
