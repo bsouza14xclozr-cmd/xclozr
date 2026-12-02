@@ -11,6 +11,8 @@ type Numero = {
   status: "conectado" | "conectando" | "desconectado" | string;
   robo_ligado: boolean;
   conectado_em: string | null;
+  provedor?: "evolution" | "oficial";
+  qualidade?: string | null;
 };
 
 type StatusEvo = { configurada: boolean; servidor: string | null };
@@ -212,6 +214,120 @@ function JanelaQr({ numero, qrInicial, onFechar }: { numero: Numero; qrInicial: 
   );
 }
 
+
+/* ------------------------- API oficial (Meta) ------------------------- */
+function CartaoOficial({ onConectado }: { onConectado: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [info, setInfo] = useState<{ webhook: string; verify_token: string } | null>(null);
+  const [f, setF] = useState({ nome: "", phone_number_id: "", waba_id: "", token: "", app_secret: "" });
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState<string | null>(null);
+
+  async function abrir() {
+    setAberto(true);
+    if (!info) chamar<{ webhook: string; verify_token: string }>({ acao: "oficial_info" }).then(setInfo).catch((e) => setErro((e as Error).message));
+  }
+  async function copiar(t: string, k: string) {
+    await navigator.clipboard.writeText(t).catch(() => null);
+    setCopiado(k);
+    setTimeout(() => setCopiado(null), 1500);
+  }
+  async function conectar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    setOk(null);
+    setOcupado(true);
+    try {
+      const r = await chamar<{ telefone: string; nome_verificado: string | null; qualidade: string | null; assinou_webhook: boolean }>({ acao: "oficial_conectar", ...f });
+      setOk(
+        `Conectado: ${formatarTel(r.telefone)}${r.nome_verificado ? ` (${r.nome_verificado})` : ""}${r.qualidade ? ` · qualidade ${r.qualidade}` : ""}.${
+          r.assinou_webhook ? "" : " Não consegui assinar o webhook pela conta (WABA ID): confira o passo 4."
+        }`,
+      );
+      setF({ nome: "", phone_number_id: "", waba_id: "", token: "", app_secret: "" });
+      onConectado();
+    } catch (err) {
+      setErro((err as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-base font-semibold">API oficial do WhatsApp (Meta)</h2>
+          <p className="text-sm text-suave">Sem QR code e sem risco de banimento por API não oficial. Conversas que vêm de anúncio ficam grátis por 72 h.</p>
+        </div>
+        {!aberto && (
+          <button type="button" onClick={() => void abrir()} className={btnSec}>
+            Conectar pela API oficial
+          </button>
+        )}
+      </div>
+      {aberto && (
+        <div className="flex flex-col gap-4">
+          <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-suave">
+            <li>
+              Em <b className="text-texto">developers.facebook.com</b>, crie um app do tipo <b className="text-texto">Empresa</b> e adicione o produto <b className="text-texto">WhatsApp</b>.
+            </li>
+            <li>Cadastre e verifique o número (ele não pode estar em uso no app do WhatsApp do celular).</li>
+            <li>
+              No Gerenciador de Negócios, crie um <b className="text-texto">usuário do sistema</b> com token permanente e as permissões <code>whatsapp_business_messaging</code> e <code>whatsapp_business_management</code>.
+            </li>
+            <li>
+              No app, em WhatsApp → Configuração → <b className="text-texto">Webhook</b>, cole os dados abaixo e assine o campo <code>messages</code>.
+            </li>
+            <li>Preencha o formulário com o Phone number ID, o WhatsApp Business Account ID e o token.</li>
+          </ol>
+          {info && (
+            <div className="grid gap-2 rounded-xl border border-borda bg-fundo p-3 text-xs">
+              {(
+                [
+                  ["URL de retorno (Callback URL)", info.webhook, "w"],
+                  ["Token de verificação (Verify token)", info.verify_token, "v"],
+                ] as const
+              ).map(([rot, val, k]) => (
+                <div key={k} className="flex flex-wrap items-center gap-2">
+                  <span className="text-suave">{rot}:</span>
+                  <code className="break-all text-texto">{val}</code>
+                  <button type="button" onClick={() => void copiar(val, k)} className="rounded-md border border-borda px-2 py-0.5 text-[11px] hover:bg-elevado">
+                    {copiado === k ? "Copiado ✓" : "Copiar"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <form onSubmit={conectar} className="grid gap-3 sm:grid-cols-2">
+            <input className={inputCls} placeholder="Nome (ex.: Enem oficial)" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} aria-label="Nome do número" />
+            <input className={inputCls} placeholder="Phone number ID" inputMode="numeric" required value={f.phone_number_id} onChange={(e) => setF({ ...f, phone_number_id: e.target.value })} aria-label="Phone number ID" />
+            <input className={inputCls} placeholder="WhatsApp Business Account ID (WABA)" inputMode="numeric" value={f.waba_id} onChange={(e) => setF({ ...f, waba_id: e.target.value })} aria-label="WABA ID" />
+            <input className={inputCls} placeholder="App secret (opcional, recomendado)" type="password" autoComplete="off" value={f.app_secret} onChange={(e) => setF({ ...f, app_secret: e.target.value })} aria-label="App secret" />
+            <input className={`${inputCls} sm:col-span-2`} placeholder="Token permanente do usuário do sistema" type="password" autoComplete="off" required value={f.token} onChange={(e) => setF({ ...f, token: e.target.value })} aria-label="Token" />
+            <p className="text-xs text-suave sm:col-span-2">O token e o app secret ficam guardados só no servidor e não voltam para o navegador.</p>
+            {erro && <p className="text-sm text-vermelho sm:col-span-2">{erro}</p>}
+            {ok && <p className="text-sm text-limao sm:col-span-2">{ok}</p>}
+            <div className="flex gap-2 sm:col-span-2">
+              <button type="submit" disabled={ocupado} className={btnPrim}>
+                {ocupado ? "Conectando…" : "Conectar número oficial"}
+              </button>
+              <button type="button" onClick={() => setAberto(false)} className={btnSec}>
+                Fechar
+              </button>
+            </div>
+          </form>
+          <p className="text-xs text-suave">
+            Na API oficial, mensagem livre só vai até <b className="text-texto">24 h depois da última mensagem do cliente</b> (72 h quando ele veio de anúncio). Lembretes depois disso e disparos para contatos antigos precisam de modelo aprovado pela Meta.
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 
 export function NumerosCliente() {
@@ -227,7 +343,7 @@ export function NumerosCliente() {
   const carregar = useCallback(async () => {
     const { data, error } = await createClient()
       .from("numeros")
-      .select("id, nome, telefone, status, robo_ligado, conectado_em")
+      .select("id, nome, telefone, status, robo_ligado, conectado_em, provedor, qualidade")
       .order("criado_em");
     if (error) setErro("Não consegui carregar os números.");
     else setNumeros(data as Numero[]);
@@ -297,6 +413,8 @@ export function NumerosCliente() {
 
       <CartaoServidor status={status} onSalvo={setStatus} />
 
+      <CartaoOficial onConectado={() => void carregar()} />
+
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">Seus números</h2>
@@ -334,7 +452,10 @@ export function NumerosCliente() {
               <li key={n.id} className="flex flex-wrap items-center gap-3 py-3.5">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="truncate text-sm font-semibold">{n.nome}</span>
-                  <span className="text-xs text-suave">{formatarTel(n.telefone)}</span>
+                  <span className="flex flex-wrap items-center gap-2 text-xs text-suave">
+                    {formatarTel(n.telefone)}
+                    {n.provedor === "oficial" && <span className="rounded-full bg-[#10233f] px-2 py-0.5 text-[10px] font-semibold text-[#6ea8ff]">API oficial{n.qualidade ? ` · qualidade ${n.qualidade}` : ""}</span>}
+                  </span>
                 </div>
                 <StatusChip status={n.status} />
                 <button
@@ -349,7 +470,22 @@ export function NumerosCliente() {
                   <span className={`h-2 w-2 rounded-full ${n.robo_ligado ? "bg-limao" : "bg-suave"}`} />
                   {n.robo_ligado ? "Robô ligado" : "Robô desligado"}
                 </button>
-                {n.status !== "conectado" && pronto && (
+                {n.status !== "conectado" && n.provedor === "oficial" && (
+                  <button
+                    type="button"
+                    disabled={ocupado === n.id}
+                    onClick={async () => {
+                      setOcupado(n.id);
+                      await chamar({ acao: "qr", numero_id: n.id }).catch((e) => setErro((e as Error).message));
+                      setOcupado(null);
+                      void carregar();
+                    }}
+                    className={btnSec}
+                  >
+                    Reativar
+                  </button>
+                )}
+                {n.status !== "conectado" && pronto && n.provedor !== "oficial" && (
                   <button type="button" onClick={() => setQrAberto({ numero: n, qr: null })} className={btnSec}>
                     Ler QR
                   </button>

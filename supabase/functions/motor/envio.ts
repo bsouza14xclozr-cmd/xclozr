@@ -1,4 +1,5 @@
 // Envio de mensagens pelo WhatsApp (Evolution API v2)
+import { credDoNumero, digitando, enviarOficial } from "./oficial.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import type { Contato, Envio, Saida } from "./motor.ts";
 
@@ -105,6 +106,35 @@ export async function tempoHumano(s: Saida): Promise<number> {
 export async function configMotor(db: SupabaseClient) {
   const { data } = await db.from("motor_config").select("chave, valor");
   return Object.fromEntries((data ?? []).map((l: { chave: string; valor: string }) => [l.chave, l.valor])) as Record<string, string>;
+}
+
+/**
+ * Envio que escolhe o caminho pelo número do contato: API oficial da Meta (Cloud API) ou Evolution.
+ * Use este em todo lugar; criarEnvioEvolution fica só para números da Evolution.
+ */
+export function criarEnvio(db: SupabaseClient, cfg: Record<string, string>): Envio {
+  const evolution = criarEnvioEvolution(db, cfg);
+  let gasto = 0;
+  return {
+    async enviar(c: Contato & { numero_id?: string | null }, s: Saida) {
+      const { data: numero } = await db.from("numeros").select("provedor").eq("id", c.numero_id ?? "").maybeSingle();
+      if ((numero as { provedor?: string } | null)?.provedor !== "oficial") return evolution.enviar(c, s);
+      const cred = await credDoNumero(db, c.numero_id!);
+      if (!cred) throw new Error("número da API oficial sem token salvo");
+      // a Cloud API não tem "delay": o robô espera aqui mostrando "digitando…" (renova a cada 20 s)
+      const configurado = Math.max(s.esperaMs, 0);
+      const humano = gasto < ORCAMENTO_MS ? await tempoHumano(s) : 0;
+      let delay = Math.min(Math.max(configurado, humano), s.tipo === "audio" ? MAX_DELAY_AUDIO : 25_000);
+      gasto += delay;
+      while (delay > 0) {
+        await digitando(db, cred, c.id);
+        const passo = Math.min(delay, 20_000);
+        await new Promise((ok) => setTimeout(ok, passo));
+        delay -= passo;
+      }
+      await enviarOficial(cred, c, s);
+    },
+  };
 }
 
 export function criarEnvioEvolution(db: SupabaseClient, cfg: Record<string, string>): Envio {

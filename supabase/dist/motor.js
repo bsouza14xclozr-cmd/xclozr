@@ -1223,6 +1223,162 @@ ${s.texto}
   };
 }
 
+// supabase/functions/motor/oficial.ts
+var GRAPH = "https://graph.facebook.com/v23.0";
+async function credDoNumero(db2, numeroId) {
+  const { data } = await db2.from("whatsapp_oficial").select("numero_id, dono_id, phone_number_id, waba_id, token, app_secret").eq("numero_id", numeroId).maybeSingle();
+  return data ?? null;
+}
+async function credDoPhoneId(db2, phoneNumberId) {
+  const { data } = await db2.from("whatsapp_oficial").select("numero_id, dono_id, phone_number_id, waba_id, token, app_secret").eq("phone_number_id", phoneNumberId).maybeSingle();
+  return data ?? null;
+}
+async function graph(token2, metodo, rota, corpo) {
+  const r = await fetch(`${GRAPH}${rota}`, {
+    method: metodo,
+    headers: { authorization: `Bearer ${token2}`, ...corpo instanceof FormData || corpo === void 0 ? {} : { "content-type": "application/json" } },
+    body: corpo === void 0 ? void 0 : corpo instanceof FormData ? corpo : JSON.stringify(corpo),
+    signal: AbortSignal.timeout(3e4)
+  });
+  const texto = await r.text();
+  let dados = null;
+  try {
+    dados = JSON.parse(texto);
+  } catch {
+    dados = texto;
+  }
+  return { ok: r.ok, status: r.status, dados };
+}
+function erroMeta(r) {
+  const e = r.dados?.error;
+  const cod = e?.code ? ` (código ${e.code})` : "";
+  if (e?.code === 131047)
+    return new Error(`fora da janela de 24h: a API oficial só deixa mandar mensagem livre até 24h depois da última mensagem do cliente${cod}`);
+  if (e?.code === 190) return new Error(`token da API oficial inválido ou expirado${cod}`);
+  return new Error(`API oficial ${r.status}: ${String(e?.error_user_msg ?? e?.message ?? JSON.stringify(r.dados)).slice(0, 200)}${cod}`);
+}
+async function subirMidia(cred, dataUrl) {
+  const m = /^data:([^;]+);base64,(.*)$/s.exec(dataUrl);
+  const mime = m?.[1] ?? "image/png";
+  const bytes = Uint8Array.from(atob(m?.[2] ?? dataUrl), (ch) => ch.charCodeAt(0));
+  const fd = new FormData();
+  fd.append("messaging_product", "whatsapp");
+  fd.append("type", mime);
+  fd.append("file", new Blob([bytes], { type: mime }), mime.includes("png") ? "pix.png" : "arquivo");
+  const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/media`, fd);
+  if (!r.ok || !r.dados?.id) throw erroMeta(r);
+  return String(r.dados.id);
+}
+async function digitando(db2, cred, contatoId) {
+  const { data } = await db2.from("mensagens").select("wa_id").eq("contato_id", contatoId).eq("autor", "cliente").not("wa_id", "is", null).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+  if (!data?.wa_id) return;
+  await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, {
+    messaging_product: "whatsapp",
+    status: "read",
+    message_id: data.wa_id,
+    typing_indicator: { type: "text" }
+  }).catch(() => null);
+}
+async function enviarOficial(cred, c, s) {
+  const para = c.telefone.replace(/\D/g, "");
+  const base2 = { messaging_product: "whatsapp", recipient_type: "individual", to: para };
+  let corpo;
+  if (s.tipo === "texto") corpo = { ...base2, type: "text", text: { body: s.texto, preview_url: /https?:\/\//.test(s.texto) } };
+  else if (s.tipo === "botao_copiar")
+    corpo = { ...base2, type: "text", text: { body: `${s.titulo ? `*${s.titulo}*
+` : ""}${s.texto}
+
+${s.codigo}` } };
+  else if (s.tipo === "botao_pix") corpo = { ...base2, type: "text", text: { body: `${s.titulo ? `*${s.titulo}*
+` : ""}${s.texto}
+
+Chave Pix (${s.tipoChave}): ${s.chave}
+Nome: ${s.nome}` } };
+  else if (s.tipo === "audio") corpo = { ...base2, type: "audio", audio: { link: s.url } };
+  else {
+    const tipo = s.tipo === "arquivo" ? "document" : s.tipo === "imagem" ? "image" : "video";
+    const midia = /^https?:/.test(s.url) ? { link: s.url } : { id: await subirMidia(cred, s.url) };
+    if ("legenda" in s && s.legenda) midia.caption = s.legenda;
+    if (s.tipo === "arquivo") midia.filename = s.nome;
+    corpo = { ...base2, type: tipo, [tipo]: midia };
+  }
+  const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, corpo);
+  if (!r.ok) throw erroMeta(r);
+  return String(r.dados?.messages?.[0]?.id ?? "");
+}
+async function baixarMidiaOficial(cred, mediaId) {
+  const info = await graph(cred.token, "GET", `/${encodeURIComponent(mediaId)}`);
+  if (!info.ok || !info.dados?.url) throw erroMeta(info);
+  const r = await fetch(info.dados.url, { headers: { authorization: `Bearer ${cred.token}` }, signal: AbortSignal.timeout(3e4) });
+  if (!r.ok) throw new Error(`não baixei a mídia (${r.status})`);
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return { base64: btoa(bin), mime: String(info.dados.mime_type || "image/jpeg").split(";")[0] };
+}
+async function assinaturaValida(appSecret, corpoBruto, cabecalho) {
+  if (!cabecalho?.startsWith("sha256=")) return false;
+  const chave = await crypto.subtle.importKey("raw", new TextEncoder().encode(appSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", chave, new TextEncoder().encode(corpoBruto)));
+  const hex = [...sig].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const recebido = cabecalho.slice(7);
+  if (hex.length !== recebido.length) return false;
+  let dif = 0;
+  for (let i = 0; i < hex.length; i++) dif |= hex.charCodeAt(i) ^ recebido.charCodeAt(i);
+  return dif === 0;
+}
+function lerEntradas(corpo) {
+  const entradas = [];
+  const falhas = [];
+  for (const entry of corpo?.entry ?? []) {
+    for (const ch of entry?.changes ?? []) {
+      if (ch?.field !== "messages") continue;
+      const v = ch.value ?? {};
+      const phoneNumberId = String(v.metadata?.phone_number_id ?? "");
+      const nomes = new Map((v.contacts ?? []).map((k) => [String(k.wa_id), String(k.profile?.name ?? "")]));
+      for (const st of v.statuses ?? []) {
+        if (st.status === "failed") falhas.push({ phoneNumberId, telefone: String(st.recipient_id ?? ""), erro: String(st.errors?.[0]?.title ?? st.errors?.[0]?.message ?? "falha no envio") });
+      }
+      for (const m of v.messages ?? []) {
+        const tipo = String(m.type ?? "");
+        let texto = "";
+        let midiaId = null;
+        if (tipo === "text") texto = String(m.text?.body ?? "");
+        else if (tipo === "interactive") texto = String(m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? "");
+        else if (tipo === "button") texto = String(m.button?.text ?? "");
+        else if (tipo === "image") {
+          texto = String(m.image?.caption ?? "[imagem]");
+          midiaId = m.image?.id ?? null;
+        } else if (tipo === "document") {
+          texto = String(m.document?.caption ?? "[arquivo]");
+          midiaId = m.document?.id ?? null;
+        } else if (tipo === "audio") texto = "[áudio]";
+        else if (tipo === "video") texto = String(m.video?.caption ?? "[vídeo]");
+        else if (tipo === "sticker") texto = "[figurinha]";
+        else if (tipo === "reaction") continue;
+        else texto = `[${tipo || "mensagem"}]`;
+        const ref = m.referral;
+        const anuncio = ref?.source_id && String(ref.source_type ?? "ad").toLowerCase() === "ad" ? {
+          id: String(ref.source_id),
+          ctwa: ref.ctwa_clid ?? null,
+          origem: { url: ref.source_url ?? null, titulo: ref.headline ?? null, texto: ref.body ?? null, em: (/* @__PURE__ */ new Date()).toISOString() }
+        } : null;
+        entradas.push({
+          phoneNumberId,
+          telefone: String(m.from ?? ""),
+          nome: nomes.get(String(m.from)) || null,
+          texto,
+          waId: String(m.id ?? ""),
+          midiaId,
+          ehComprovante: tipo === "image" || tipo === "document",
+          anuncio
+        });
+      }
+    }
+  }
+  return { entradas, falhas };
+}
+
 // supabase/functions/motor/envio.ts
 var envioSimulado = { enviar: async () => {
 } };
@@ -1308,6 +1464,29 @@ async function tempoHumano(s) {
 async function configMotor(db2) {
   const { data } = await db2.from("motor_config").select("chave, valor");
   return Object.fromEntries((data ?? []).map((l) => [l.chave, l.valor]));
+}
+function criarEnvio(db2, cfg) {
+  const evolution2 = criarEnvioEvolution(db2, cfg);
+  let gasto = 0;
+  return {
+    async enviar(c, s) {
+      const { data: numero } = await db2.from("numeros").select("provedor").eq("id", c.numero_id ?? "").maybeSingle();
+      if (numero?.provedor !== "oficial") return evolution2.enviar(c, s);
+      const cred = await credDoNumero(db2, c.numero_id);
+      if (!cred) throw new Error("número da API oficial sem token salvo");
+      const configurado = Math.max(s.esperaMs, 0);
+      const humano = gasto < ORCAMENTO_MS ? await tempoHumano(s) : 0;
+      let delay = Math.min(Math.max(configurado, humano), s.tipo === "audio" ? MAX_DELAY_AUDIO : 25e3);
+      gasto += delay;
+      while (delay > 0) {
+        await digitando(db2, cred, c.id);
+        const passo = Math.min(delay, 2e4);
+        await new Promise((ok) => setTimeout(ok, passo));
+        delay -= passo;
+      }
+      await enviarOficial(cred, c, s);
+    }
+  };
 }
 function criarEnvioEvolution(db2, cfg) {
   const base2 = (cfg.evolution_url ?? "").replace(/\/+$/, "");
@@ -1467,6 +1646,78 @@ async function rotasNumeros(db2, donoId, corpo) {
     const { data: nums } = await db2.from("numeros").select("instancia").eq("dono_id", donoId);
     for (const n of nums ?? []) await definirWebhook(cfg, n.instancia).catch(() => false);
     return { status: 200, dados: { ok: true, servidor: new URL(url).host } };
+  }
+  if (acao === "oficial_info") {
+    if (!cfg.oficial_verify_token) {
+      const tk = crypto.randomUUID().replace(/-/g, "");
+      await db2.from("motor_config").upsert([{ chave: "oficial_verify_token", valor: tk }], { onConflict: "chave" });
+      cfg = await configMotor(db2);
+    }
+    return {
+      status: 200,
+      dados: { webhook: `${Deno.env.get("SUPABASE_URL")}/functions/v1/motor/oficial`, verify_token: cfg.oficial_verify_token }
+    };
+  }
+  if (acao === "oficial_conectar") {
+    const pid = String(corpo.phone_number_id ?? "").replace(/\D/g, "");
+    const waba = String(corpo.waba_id ?? "").replace(/\D/g, "") || null;
+    const token2 = String(corpo.token ?? "").trim();
+    const appSecret = String(corpo.app_secret ?? "").trim() || null;
+    const nome = String(corpo.nome ?? "").trim().slice(0, 60) || "API oficial";
+    if (!pid || !token2) return { status: 400, dados: { erro: "Informe o ID do número (Phone number ID) e o token." } };
+    const info = await graph(token2, "GET", `/${pid}?fields=display_phone_number,verified_name,quality_rating,code_verification_status,name_status`);
+    if (!info.ok) {
+      const m = info.dados?.error?.message ?? `erro ${info.status}`;
+      return { status: 400, dados: { erro: `A Meta recusou: ${String(m).slice(0, 200)}. Confira o Phone number ID e se o token tem as permissões whatsapp_business_messaging e whatsapp_business_management.` } };
+    }
+    const telefone = String(info.dados?.display_phone_number ?? "").replace(/\D/g, "");
+    let assinou = false;
+    if (waba) assinou = (await graph(token2, "POST", `/${waba}/subscribed_apps`)).ok;
+    const { data: existente } = await db2.from("whatsapp_oficial").select("numero_id, dono_id").eq("phone_number_id", pid).maybeSingle();
+    if (existente && existente.dono_id !== donoId) return { status: 400, dados: { erro: "Esse número já está conectado em outra conta." } };
+    let numeroId = existente?.numero_id;
+    if (!numeroId) {
+      const { data: novo, error } = await db2.from("numeros").insert({ dono_id: donoId, nome, instancia: `oficial-${pid}`, telefone, status: "conectado", conectado_em: (/* @__PURE__ */ new Date()).toISOString(), provedor: "oficial" }).select("id").single();
+      if (error || !novo) return { status: 500, dados: { erro: "Não consegui salvar o número." } };
+      numeroId = novo.id;
+    } else {
+      await db2.from("numeros").update({ status: "conectado", telefone, nome }).eq("id", numeroId);
+    }
+    const { error: e2 } = await db2.from("whatsapp_oficial").upsert({ numero_id: numeroId, dono_id: donoId, phone_number_id: pid, waba_id: waba, token: token2, app_secret: appSecret, atualizado_em: (/* @__PURE__ */ new Date()).toISOString() }, { onConflict: "numero_id" });
+    if (e2) return { status: 500, dados: { erro: "Não consegui guardar o token." } };
+    return {
+      status: 200,
+      dados: {
+        ok: true,
+        id: numeroId,
+        telefone,
+        nome_verificado: info.dados?.verified_name ?? null,
+        qualidade: info.dados?.quality_rating ?? null,
+        assinou_webhook: assinou
+      }
+    };
+  }
+  if (["estado", "desconectar", "apagar", "qr"].includes(acao)) {
+    const { data: n } = await db2.from("numeros").select("id, provedor, status").eq("id", String(corpo.numero_id ?? "")).eq("dono_id", donoId).maybeSingle();
+    if (n?.provedor === "oficial") {
+      const { data: cred } = await db2.from("whatsapp_oficial").select("phone_number_id, token").eq("numero_id", n.id).maybeSingle();
+      if (acao === "apagar") {
+        await db2.from("numeros").delete().eq("id", n.id);
+        return { status: 200, dados: { ok: true } };
+      }
+      if (acao === "desconectar") {
+        await db2.from("numeros").update({ status: "desconectado" }).eq("id", n.id);
+        return { status: 200, dados: { ok: true } };
+      }
+      if (acao === "qr") {
+        await db2.from("numeros").update({ status: "conectado" }).eq("id", n.id);
+        return { status: 200, dados: { conectado: true, qr: null } };
+      }
+      const info = cred ? await graph(cred.token, "GET", `/${cred.phone_number_id}?fields=display_phone_number,quality_rating`) : null;
+      const status = info?.ok ? n.status === "desconectado" ? "desconectado" : "conectado" : "desconectado";
+      await db2.from("numeros").update({ status, qualidade: info?.dados?.quality_rating ?? null }).eq("id", n.id);
+      return { status: 200, dados: { status, qualidade: info?.dados?.quality_rating ?? null, erro: info && !info.ok ? info.dados?.error?.message ?? null : null } };
+    }
   }
   if (!configurada) return { status: 400, dados: { erro: "Configure o servidor da Evolution primeiro." } };
   if (acao === "criar") {
@@ -1888,7 +2139,11 @@ async function conferirComprovante(d, donoId, c, dados) {
     if (!num) return;
     let midia;
     try {
-      midia = await baixarMidia(d, num.instancia, String(dados.wa_id));
+      if (dados.midia_oficial) {
+        const cred = await credDoNumero(d.db, c.numero_id);
+        if (!cred) throw new Error("número da API oficial sem token");
+        midia = await baixarMidiaOficial(cred, String(dados.midia_oficial));
+      } else midia = await baixarMidia(d, num.instancia, String(dados.wa_id));
     } catch (e) {
       ctx.log?.(`comprovante: não baixei a mídia (${e.message})`);
       return;
@@ -1897,7 +2152,7 @@ async function conferirComprovante(d, donoId, c, dados) {
     if ("erro" in r) {
       if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro o pagamento por aqui.");
       if (tentativa + 1 < 5) {
-        await d.agendar(c, new Date(Date.now() + 2 * 6e4), { wa_id: dados.wa_id, tentativa: tentativa + 1 });
+        await d.agendar(c, new Date(Date.now() + 2 * 6e4), { wa_id: dados.wa_id, midia_oficial: dados.midia_oficial, tentativa: tentativa + 1 });
         return;
       }
       await ctx.store.avisarDono(c, `Chegou um comprovante e a IA não conseguiu ler (${r.erro}). Confira e entregue pelo 📦 no Conversas.`);
@@ -1913,7 +2168,7 @@ async function conferirComprovante(d, donoId, c, dados) {
     if (achado) return registrarPago(d, ctx, donoId, c, "asaas", achado.id, leitura.valor_centavos);
     if (tentativa + 1 < MAX_TENTATIVAS) {
       if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro o pagamento por aqui.");
-      await d.agendar(c, new Date(Date.now() + 3 * 6e4), { wa_id: dados.wa_id, tentativa: tentativa + 1, leitura });
+      await d.agendar(c, new Date(Date.now() + 3 * 6e4), { wa_id: dados.wa_id, midia_oficial: dados.midia_oficial, tentativa: tentativa + 1, leitura });
       return;
     }
   }
@@ -2092,7 +2347,7 @@ async function processarDisparos(db2, cfg) {
       continue;
     }
     try {
-      const envio = criarEnvioEvolution(db2, cfg);
+      const envio = criarEnvio(db2, cfg);
       const rodape = cp.incluir_sair ? "\n\n_Se não quiser mais receber, responda SAIR._" : "";
       const texto = (preencher(spintax(cp.mensagem ?? ""), c).trim() + rodape).trim();
       const saidas = [];
@@ -2294,7 +2549,7 @@ async function funilPadraoDe(donoId, contato, texto) {
 function ctxPara(donoId, simulacao, cfg) {
   return {
     store: criarStore(db, donoId),
-    envio: simulacao ? envioSimulado : criarEnvioEvolution(db, cfg),
+    envio: simulacao ? envioSimulado : criarEnvio(db, cfg),
     log: (m) => console.log(`[motor ${donoId.slice(0, 6)}] ${m}`),
     ia: (c, cfgBloco) => responderIA(db, donoId, c, cfgBloco),
     voz: (_c, texto) => audioComVoz(db, donoId, texto)
@@ -2517,7 +2772,7 @@ async function enviarManual(req) {
   const contato = linhaParaContato(linha);
   if (contato.simulacao) return json({ erro: "conversa de simulação" }, 400);
   const cfg = await configMotor(db);
-  const envio = criarEnvioEvolution(db, cfg);
+  const envio = criarEnvio(db, cfg);
   const saidas = [];
   let produtoEntregue = null;
   if (corpo.produto_id) {
@@ -2707,17 +2962,32 @@ async function evolution(req, cfg) {
     }
     return json({ ok: true });
   }
+  return await processarEntrada(cfg, {
+    donoId,
+    numeroId: numero.id,
+    telefone,
+    nome: d.pushName ?? null,
+    texto,
+    waId: d.key?.id ?? null,
+    anuncio: anuncioDaMensagem(d),
+    linha,
+    comprovante: Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage) && d.key?.id ? { wa_id: d.key.id } : null
+  });
+}
+async function processarEntrada(cfg, e) {
+  const { donoId, telefone, texto } = e;
+  let linha = e.linha;
+  const anuncio = e.anuncio;
   const ctx = ctxPara(donoId, false, cfg);
-  const anuncio = anuncioDaMensagem(d);
   if (linha && anuncio && linha.meta_ad_id !== anuncio.id) {
     await db.from("contatos").update({ meta_ad_id: anuncio.id, ctwa_clid: anuncio.ctwa, origem: anuncio.origem }).eq("id", linha.id);
   }
   if (!linha) {
-    const { data: novo } = await db.from("contatos").insert({ dono_id: donoId, telefone, nome: d.pushName ?? null, numero_id: numero.id, ...anuncio ? { meta_ad_id: anuncio.id, ctwa_clid: anuncio.ctwa, origem: anuncio.origem } : {} }).select(CAMPOS_CONTATO).single();
+    const { data: novo } = await db.from("contatos").insert({ dono_id: donoId, telefone, nome: e.nome, numero_id: e.numeroId, ...anuncio ? { meta_ad_id: anuncio.id, ctwa_clid: anuncio.ctwa, origem: anuncio.origem } : {} }).select(CAMPOS_CONTATO).single();
     linha = novo;
     await evento(ctx, linhaParaContato(linha), "novo_contato");
     if (linha) {
-      const quem = primeiroNome(d.pushName ?? null) || `+${telefone}`;
+      const quem = primeiroNome(e.nome) || `+${telefone}`;
       const de = anuncio?.origem && typeof anuncio.origem.titulo === "string" ? ` · anúncio “${String(anuncio.origem.titulo).slice(0, 40)}”` : anuncio ? " · veio de anúncio" : "";
       const trecho = texto.trim().slice(0, 90);
       await db.from("avisos").insert({
@@ -2731,14 +3001,13 @@ async function evolution(req, cfg) {
     }
   }
   const contato = linhaParaContato(linha);
-  await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto, wa_id: d.key?.id });
-  const ehMidia = Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage);
-  if (ehMidia && chaveEnviada(contato) && d.key?.id) {
-    await db.from("agendamentos").insert({ dono_id: donoId, contato_id: contato.id, tipo: "comprovante", executar_em: (/* @__PURE__ */ new Date()).toISOString(), dados: { wa_id: d.key.id, tentativa: 0 } });
-    await db.from("contatos").update({ ultima_msg_em: (/* @__PURE__ */ new Date()).toISOString(), numero_id: numero.id }).eq("id", contato.id);
+  await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto, wa_id: e.waId });
+  if (e.comprovante && chaveEnviada(contato)) {
+    await db.from("agendamentos").insert({ dono_id: donoId, contato_id: contato.id, tipo: "comprovante", executar_em: (/* @__PURE__ */ new Date()).toISOString(), dados: { ...e.comprovante, tentativa: 0 } });
+    await db.from("contatos").update({ ultima_msg_em: (/* @__PURE__ */ new Date()).toISOString(), numero_id: e.numeroId }).eq("id", contato.id);
     return json({ ok: true, comprovante: true });
   }
-  await db.from("contatos").update({ ultima_msg_em: (/* @__PURE__ */ new Date()).toISOString(), numero_id: numero.id }).eq("id", contato.id);
+  await db.from("contatos").update({ ultima_msg_em: (/* @__PURE__ */ new Date()).toISOString(), numero_id: e.numeroId }).eq("id", contato.id);
   const tresDias = new Date(Date.now() - 3 * 864e5).toISOString();
   await db.from("campanha_envios").update({ respondeu_em: (/* @__PURE__ */ new Date()).toISOString() }).eq("contato_id", contato.id).eq("status", "enviado").is("respondeu_em", null).gte("enviado_em", tresDias);
   if (ehPedidoSair(texto)) {
@@ -2747,10 +3016,10 @@ async function evolution(req, cfg) {
       if (!contato.etiquetas.includes(ETIQUETA_SAIR)) await db.from("contatos").update({ etiquetas: [...contato.etiquetas, ETIQUETA_SAIR] }).eq("id", contato.id);
       try {
         const confirma = "Tudo bem! Você não vai mais receber nossas mensagens. 👍";
-        await criarEnvioEvolution(db, cfg).enviar(contato, { tipo: "texto", texto: confirma, esperaMs: 1500 });
+        await criarEnvio(db, cfg).enviar(contato, { tipo: "texto", texto: confirma, esperaMs: 1500 });
         await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "robo", tipo: "texto", conteudo: confirma });
-      } catch (e) {
-        console.error("falha ao confirmar SAIR", e);
+      } catch (e2) {
+        console.error("falha ao confirmar SAIR", e2);
       }
       return json({ ok: true, sair: true });
     }
@@ -2763,14 +3032,58 @@ async function evolution(req, cfg) {
     try {
       const atual = await carregarContato(contato.id);
       await receberMensagem(ctx, atual, () => funilPadraoDe(donoId, atual, texto), texto);
-    } catch (e) {
-      console.error("erro ao processar mensagem", e);
+    } catch (e2) {
+      console.error("erro ao processar mensagem", e2);
     } finally {
       await soltar(contato.id);
     }
   })();
   if (emSegundoPlano(processar)) return json({ ok: true, segundo_plano: true });
   await processar;
+  return json({ ok: true });
+}
+async function oficial(req, cfg) {
+  const url = new URL(req.url);
+  if (req.method === "GET") {
+    const ok = url.searchParams.get("hub.mode") === "subscribe" && cfg.oficial_verify_token && url.searchParams.get("hub.verify_token") === cfg.oficial_verify_token;
+    return ok ? new Response(url.searchParams.get("hub.challenge") ?? "", { status: 200 }) : new Response("token inválido", { status: 403 });
+  }
+  const bruto = await req.text();
+  let corpo = null;
+  try {
+    corpo = JSON.parse(bruto);
+  } catch {
+    return json({ ok: true });
+  }
+  const { entradas, falhas } = lerEntradas(corpo);
+  const ids = [.../* @__PURE__ */ new Set([...entradas.map((x) => x.phoneNumberId), ...falhas.map((x) => x.phoneNumberId)])];
+  for (const pid of ids) {
+    const cred = await credDoPhoneId(db, pid);
+    if (!cred) continue;
+    if (cred.app_secret && !await assinaturaValida(cred.app_secret, bruto, req.headers.get("x-hub-signature-256"))) {
+      console.error("webhook oficial: assinatura inválida");
+      return json({ erro: "assinatura inválida" }, 401);
+    }
+    for (const f of falhas.filter((x) => x.phoneNumberId === pid)) {
+      console.error(`[oficial] envio falhou para ${f.telefone.slice(-4)}: ${f.erro}`);
+    }
+    for (const en of entradas.filter((x) => x.phoneNumberId === pid)) {
+      const { data: numero } = await db.from("numeros").select("id, dono_id").eq("id", cred.numero_id).maybeSingle();
+      if (!numero) continue;
+      const { data: linha } = await db.from("contatos").select(CAMPOS_CONTATO).eq("dono_id", numero.dono_id).eq("telefone", en.telefone).maybeSingle();
+      await processarEntrada(cfg, {
+        donoId: numero.dono_id,
+        numeroId: numero.id,
+        telefone: en.telefone,
+        nome: en.nome,
+        texto: en.texto,
+        waId: en.waId || null,
+        anuncio: en.anuncio,
+        linha,
+        comprovante: en.ehComprovante && en.midiaId ? { wa_id: en.waId, midia_oficial: en.midiaId } : null
+      });
+    }
+  }
   return json({ ok: true });
 }
 function emSegundoPlano(p) {
@@ -2873,6 +3186,7 @@ Deno.serve(async (req) => {
     if (rota === "/gateway" && req.method === "POST") return await gateway(req);
     const cfg = await configMotor(db);
     if (rota === "/evolution" && req.method === "POST") return await evolution(req, cfg);
+    if (rota === "/oficial" && (req.method === "POST" || req.method === "GET")) return await oficial(req, cfg);
     if (rota === "/relogio" && req.method === "POST") return await relogio(req, cfg);
     if (rota === "/pagbank" && req.method === "POST") return await avisoPagBank(req, cfg);
     if (rota === "/livepix" && req.method === "POST") return await avisoLivePix(req, cfg);

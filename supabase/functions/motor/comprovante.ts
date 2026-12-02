@@ -1,5 +1,6 @@
 // Conferência de comprovante (só para quem recebeu a CHAVE Pix pelo app; copia e cola segue automático pelo gateway):
 // a IA lê o comprovante e o XClozr confere no Asaas se um Pix com o mesmo valor, dia e nome do pagador entrou de verdade.
+import { baixarMidiaOficial, credDoNumero } from "./oficial.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import * as M from "./motor.ts";
 import { lerComprovante, type LeituraComprovante } from "./ia.ts";
@@ -95,7 +96,12 @@ export async function conferirComprovante(d: Deps, donoId: string, c: M.Contato 
     if (!num) return;
     let midia;
     try {
-      midia = await baixarMidia(d, num.instancia, String(dados.wa_id));
+      if (dados.midia_oficial) {
+        // número da API oficial: baixa pela Meta com o token do número
+        const cred = await credDoNumero(d.db, c.numero_id!);
+        if (!cred) throw new Error("número da API oficial sem token");
+        midia = await baixarMidiaOficial(cred, String(dados.midia_oficial));
+      } else midia = await baixarMidia(d, num.instancia, String(dados.wa_id));
     } catch (e) {
       ctx.log?.(`comprovante: não baixei a mídia (${(e as Error).message})`);
       return;
@@ -105,7 +111,7 @@ export async function conferirComprovante(d: Deps, donoId: string, c: M.Contato 
       // IA fora do ar / sobrecarregada: tenta de novo em 2 min (até 4 vezes) antes de passar para você
       if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro o pagamento por aqui.");
       if (tentativa + 1 < 5) {
-        await d.agendar(c, new Date(Date.now() + 2 * 60_000), { wa_id: dados.wa_id, tentativa: tentativa + 1 });
+        await d.agendar(c, new Date(Date.now() + 2 * 60_000), { wa_id: dados.wa_id, midia_oficial: dados.midia_oficial, tentativa: tentativa + 1 });
         return;
       }
       await ctx.store.avisarDono(c, `Chegou um comprovante e a IA não conseguiu ler (${r.erro}). Confira e entregue pelo 📦 no Conversas.`);
@@ -127,7 +133,7 @@ export async function conferirComprovante(d: Deps, donoId: string, c: M.Contato 
     if (achado) return registrarPago(d, ctx, donoId, c, "asaas", achado.id, leitura.valor_centavos);
     if (tentativa + 1 < MAX_TENTATIVAS) {
       if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro o pagamento por aqui.");
-      await d.agendar(c, new Date(Date.now() + 3 * 60_000), { wa_id: dados.wa_id, tentativa: tentativa + 1, leitura });
+      await d.agendar(c, new Date(Date.now() + 3 * 60_000), { wa_id: dados.wa_id, midia_oficial: dados.midia_oficial, tentativa: tentativa + 1, leitura });
       return;
     }
     // não caiu no Asaas: a chave era de outro banco → confere só pelo comprovante (abaixo)

@@ -2,6 +2,7 @@
 // A apikey da Evolution fica só no servidor (motor_config) — nunca volta para o navegador.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { configMotor } from "./envio.ts";
+import { graph } from "./oficial.ts";
 
 const EVENTOS = ["MESSAGES_UPSERT", "CONNECTION_UPDATE"];
 
@@ -111,6 +112,93 @@ export async function rotasNumeros(db: SupabaseClient, donoId: string, corpo: an
     const { data: nums } = await db.from("numeros").select("instancia").eq("dono_id", donoId);
     for (const n of nums ?? []) await definirWebhook(cfg, n.instancia).catch(() => false);
     return { status: 200, dados: { ok: true, servidor: new URL(url).host } };
+  }
+
+  /* ---------------- API oficial (Cloud API da Meta) ---------------- */
+  if (acao === "oficial_info") {
+    if (!cfg.oficial_verify_token) {
+      const tk = crypto.randomUUID().replace(/-/g, "");
+      await db.from("motor_config").upsert([{ chave: "oficial_verify_token", valor: tk }], { onConflict: "chave" });
+      cfg = await configMotor(db);
+    }
+    return {
+      status: 200,
+      dados: { webhook: `${Deno.env.get("SUPABASE_URL")}/functions/v1/motor/oficial`, verify_token: cfg.oficial_verify_token },
+    };
+  }
+
+  if (acao === "oficial_conectar") {
+    const pid = String(corpo.phone_number_id ?? "").replace(/\D/g, "");
+    const waba = String(corpo.waba_id ?? "").replace(/\D/g, "") || null;
+    const token = String(corpo.token ?? "").trim();
+    const appSecret = String(corpo.app_secret ?? "").trim() || null;
+    const nome = String(corpo.nome ?? "").trim().slice(0, 60) || "API oficial";
+    if (!pid || !token) return { status: 400, dados: { erro: "Informe o ID do número (Phone number ID) e o token." } };
+    const info = await graph(token, "GET", `/${pid}?fields=display_phone_number,verified_name,quality_rating,code_verification_status,name_status`);
+    if (!info.ok) {
+      const m = info.dados?.error?.message ?? `erro ${info.status}`;
+      return { status: 400, dados: { erro: `A Meta recusou: ${String(m).slice(0, 200)}. Confira o Phone number ID e se o token tem as permissões whatsapp_business_messaging e whatsapp_business_management.` } };
+    }
+    const telefone = String(info.dados?.display_phone_number ?? "").replace(/\D/g, "");
+    // assina o app nos eventos da conta (para o webhook receber as mensagens)
+    let assinou = false;
+    if (waba) assinou = (await graph(token, "POST", `/${waba}/subscribed_apps`)).ok;
+
+    const { data: existente } = await db.from("whatsapp_oficial").select("numero_id, dono_id").eq("phone_number_id", pid).maybeSingle();
+    if (existente && existente.dono_id !== donoId) return { status: 400, dados: { erro: "Esse número já está conectado em outra conta." } };
+    let numeroId = existente?.numero_id as string | undefined;
+    if (!numeroId) {
+      const { data: novo, error } = await db
+        .from("numeros")
+        .insert({ dono_id: donoId, nome, instancia: `oficial-${pid}`, telefone, status: "conectado", conectado_em: new Date().toISOString(), provedor: "oficial" })
+        .select("id")
+        .single();
+      if (error || !novo) return { status: 500, dados: { erro: "Não consegui salvar o número." } };
+      numeroId = novo.id;
+    } else {
+      await db.from("numeros").update({ status: "conectado", telefone, nome }).eq("id", numeroId);
+    }
+    const { error: e2 } = await db
+      .from("whatsapp_oficial")
+      .upsert({ numero_id: numeroId, dono_id: donoId, phone_number_id: pid, waba_id: waba, token, app_secret: appSecret, atualizado_em: new Date().toISOString() }, { onConflict: "numero_id" });
+    if (e2) return { status: 500, dados: { erro: "Não consegui guardar o token." } };
+    return {
+      status: 200,
+      dados: {
+        ok: true,
+        id: numeroId,
+        telefone,
+        nome_verificado: info.dados?.verified_name ?? null,
+        qualidade: info.dados?.quality_rating ?? null,
+        assinou_webhook: assinou,
+      },
+    };
+  }
+
+  // ações num número da API oficial (não passam pela Evolution)
+  if (["estado", "desconectar", "apagar", "qr"].includes(acao)) {
+    const { data: n } = await db.from("numeros").select("id, provedor, status").eq("id", String(corpo.numero_id ?? "")).eq("dono_id", donoId).maybeSingle();
+    if (n?.provedor === "oficial") {
+      const { data: cred } = await db.from("whatsapp_oficial").select("phone_number_id, token").eq("numero_id", n.id).maybeSingle();
+      if (acao === "apagar") {
+        await db.from("numeros").delete().eq("id", n.id);
+        return { status: 200, dados: { ok: true } };
+      }
+      if (acao === "desconectar") {
+        await db.from("numeros").update({ status: "desconectado" }).eq("id", n.id);
+        return { status: 200, dados: { ok: true } };
+      }
+      if (acao === "qr") {
+        // não tem QR: "conectar de novo" só reativa o número
+        await db.from("numeros").update({ status: "conectado" }).eq("id", n.id);
+        return { status: 200, dados: { conectado: true, qr: null } };
+      }
+      // estado: confere o token e a qualidade na Meta
+      const info = cred ? await graph(cred.token, "GET", `/${cred.phone_number_id}?fields=display_phone_number,quality_rating`) : null;
+      const status = info?.ok ? (n.status === "desconectado" ? "desconectado" : "conectado") : "desconectado";
+      await db.from("numeros").update({ status, qualidade: info?.dados?.quality_rating ?? null }).eq("id", n.id);
+      return { status: 200, dados: { status, qualidade: info?.dados?.quality_rating ?? null, erro: info && !info.ok ? info.dados?.error?.message ?? null : null } };
+    }
   }
 
   if (!configurada) return { status: 400, dados: { erro: "Configure o servidor da Evolution primeiro." } };

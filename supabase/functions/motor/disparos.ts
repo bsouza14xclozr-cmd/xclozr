@@ -1,6 +1,6 @@
 // Disparos (remarketing): envia a fila de cada campanha com ritmo humano, janela de horário e limite por chip.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { criarEnvioEvolution } from "./envio.ts";
+import { criarEnvio } from "./envio.ts";
 import { normalizar, preencher, type Saida } from "./motor.ts";
 import { CAMPOS_CONTATO, linhaParaContato } from "./store.ts";
 
@@ -120,7 +120,7 @@ export async function processarDisparos(db: SupabaseClient, cfg: Record<string, 
     }
 
     try {
-      const envio = criarEnvioEvolution(db, cfg);
+      const envio = criarEnvio(db, cfg);
       const rodape = cp.incluir_sair ? "\n\n_Se não quiser mais receber, responda SAIR._" : "";
       const texto = (preencher(spintax(cp.mensagem ?? ""), c).trim() + rodape).trim();
       const saidas: Saida[] = [];

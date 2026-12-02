@@ -8,7 +8,8 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import * as M from "./motor.ts";
 import { CAMPOS_CONTATO, criarStore, linhaParaContato } from "./store.ts";
-import { configMotor, criarEnvioEvolution, envioSimulado } from "./envio.ts";
+import { configMotor, criarEnvio, envioSimulado } from "./envio.ts";
+import { assinaturaValida, credDoPhoneId, lerEntradas } from "./oficial.ts";
 import { rotasNumeros } from "./numeros.ts";
 import { escolherFunil, type FunilEntrada } from "./entrada.ts";
 import { MARCA_CHAVE, chaveEnviada, conferirComprovante, pareceChavePix } from "./comprovante.ts";
@@ -125,7 +126,7 @@ async function funilPadraoDe(donoId: string, contato: M.Contato, texto?: string)
 function ctxPara(donoId: string, simulacao: boolean, cfg: Record<string, string>): M.Ctx {
   return {
     store: criarStore(db, donoId),
-    envio: simulacao ? envioSimulado : criarEnvioEvolution(db, cfg),
+    envio: simulacao ? envioSimulado : criarEnvio(db, cfg),
     log: (m) => console.log(`[motor ${donoId.slice(0, 6)}] ${m}`),
     ia: (c, cfgBloco) => responderIA(db, donoId, c, cfgBloco),
     voz: (_c, texto) => audioComVoz(db, donoId, texto),
@@ -395,7 +396,7 @@ async function enviarManual(req: Request) {
   const contato = linhaParaContato(linha);
   if (contato.simulacao) return json({ erro: "conversa de simulação" }, 400);
   const cfg = await configMotor(db);
-  const envio = criarEnvioEvolution(db, cfg);
+  const envio = criarEnvio(db, cfg);
 
   // o que vai ser enviado, em ordem
   const saidas: M.Saida[] = [];
@@ -672,8 +673,38 @@ async function evolution(req: Request, cfg: Record<string, string>) {
     return json({ ok: true });
   }
 
+  return await processarEntrada(cfg, {
+    donoId,
+    numeroId: numero.id,
+    telefone,
+    nome: d.pushName ?? null,
+    texto,
+    waId: d.key?.id ?? null,
+    anuncio: anuncioDaMensagem(d),
+    linha,
+    comprovante: Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage) && d.key?.id ? { wa_id: d.key.id } : null,
+  });
+}
+
+type Entrada = {
+  donoId: string;
+  numeroId: string;
+  telefone: string;
+  nome: string | null;
+  texto: string;
+  waId: string | null;
+  anuncio: { id: string; ctwa: string | null; origem: Record<string, unknown> } | null;
+  linha: any;
+  /** dados para conferir comprovante (Evolution: wa_id · API oficial: midia_oficial) */
+  comprovante: Record<string, string> | null;
+};
+
+/** Mensagem recebida (Evolution ou API oficial): cria/atualiza o contato e roda o funil. */
+async function processarEntrada(cfg: Record<string, string>, e: Entrada) {
+  const { donoId, telefone, texto } = e;
+  let linha = e.linha;
+  const anuncio = e.anuncio;
   const ctx = ctxPara(donoId, false, cfg);
-  const anuncio = anuncioDaMensagem(d);
   if (linha && anuncio && linha.meta_ad_id !== anuncio.id) {
     // último clique vale: o contato voltou por outro anúncio
     await db.from("contatos").update({ meta_ad_id: anuncio.id, ctwa_clid: anuncio.ctwa, origem: anuncio.origem }).eq("id", linha.id);
@@ -681,14 +712,14 @@ async function evolution(req: Request, cfg: Record<string, string>) {
   if (!linha) {
     const { data: novo } = await db
       .from("contatos")
-      .insert({ dono_id: donoId, telefone, nome: d.pushName ?? null, numero_id: numero.id, ...(anuncio ? { meta_ad_id: anuncio.id, ctwa_clid: anuncio.ctwa, origem: anuncio.origem } : {}) })
+      .insert({ dono_id: donoId, telefone, nome: e.nome, numero_id: e.numeroId, ...(anuncio ? { meta_ad_id: anuncio.id, ctwa_clid: anuncio.ctwa, origem: anuncio.origem } : {}) })
       .select(CAMPOS_CONTATO)
       .single();
     linha = novo;
     await M.evento(ctx, linhaParaContato(linha), "novo_contato");
     // notificação de lead novo (vira push no celular se estiver ligada em "App e alertas")
     if (linha) {
-      const quem = M.primeiroNome(d.pushName ?? null) || `+${telefone}`;
+      const quem = M.primeiroNome(e.nome) || `+${telefone}`;
       const de = anuncio?.origem && typeof (anuncio.origem as { titulo?: unknown }).titulo === "string" ? ` · anúncio “${String((anuncio.origem as { titulo: string }).titulo).slice(0, 40)}”` : anuncio ? " · veio de anúncio" : "";
       const trecho = texto.trim().slice(0, 90);
       await db
@@ -705,16 +736,15 @@ async function evolution(req: Request, cfg: Record<string, string>) {
     }
   }
   const contato = linhaParaContato(linha);
-  await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto, wa_id: d.key?.id });
+  await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto, wa_id: e.waId });
 
   // comprovante de quem recebeu a chave Pix pelo app: a IA lê e o Asaas confirma (copia e cola segue pelo gateway)
-  const ehMidia = Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage);
-  if (ehMidia && chaveEnviada(contato) && d.key?.id) {
-    await db.from("agendamentos").insert({ dono_id: donoId, contato_id: contato.id, tipo: "comprovante", executar_em: new Date().toISOString(), dados: { wa_id: d.key.id, tentativa: 0 } });
-    await db.from("contatos").update({ ultima_msg_em: new Date().toISOString(), numero_id: numero.id }).eq("id", contato.id);
+  if (e.comprovante && chaveEnviada(contato)) {
+    await db.from("agendamentos").insert({ dono_id: donoId, contato_id: contato.id, tipo: "comprovante", executar_em: new Date().toISOString(), dados: { ...e.comprovante, tentativa: 0 } });
+    await db.from("contatos").update({ ultima_msg_em: new Date().toISOString(), numero_id: e.numeroId }).eq("id", contato.id);
     return json({ ok: true, comprovante: true });
   }
-  await db.from("contatos").update({ ultima_msg_em: new Date().toISOString(), numero_id: numero.id }).eq("id", contato.id);
+  await db.from("contatos").update({ ultima_msg_em: new Date().toISOString(), numero_id: e.numeroId }).eq("id", contato.id);
 
   // disparos: marca que respondeu e trata o pedido de SAIR
   const tresDias = new Date(Date.now() - 3 * 86_400_000).toISOString();
@@ -730,7 +760,7 @@ async function evolution(req: Request, cfg: Record<string, string>) {
       if (!contato.etiquetas.includes(ETIQUETA_SAIR)) await db.from("contatos").update({ etiquetas: [...contato.etiquetas, ETIQUETA_SAIR] }).eq("id", contato.id);
       try {
         const confirma = "Tudo bem! Você não vai mais receber nossas mensagens. 👍";
-        await criarEnvioEvolution(db, cfg).enviar(contato, { tipo: "texto", texto: confirma, esperaMs: 1500 });
+        await criarEnvio(db, cfg).enviar(contato, { tipo: "texto", texto: confirma, esperaMs: 1500 });
         await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "robo", tipo: "texto", conteudo: confirma });
       } catch (e) {
         console.error("falha ao confirmar SAIR", e);
@@ -757,6 +787,53 @@ async function evolution(req: Request, cfg: Record<string, string>) {
   // responde a Evolution na hora (o robô "digita" com calma em segundo plano, sem a Evolution reenviar o evento)
   if (emSegundoPlano(processar)) return json({ ok: true, segundo_plano: true });
   await processar;
+  return json({ ok: true });
+}
+
+// Webhook da API oficial (Cloud API). GET = verificação da Meta; POST = mensagens e status.
+async function oficial(req: Request, cfg: Record<string, string>) {
+  const url = new URL(req.url);
+  if (req.method === "GET") {
+    const ok = url.searchParams.get("hub.mode") === "subscribe" && cfg.oficial_verify_token && url.searchParams.get("hub.verify_token") === cfg.oficial_verify_token;
+    return ok ? new Response(url.searchParams.get("hub.challenge") ?? "", { status: 200 }) : new Response("token inválido", { status: 403 });
+  }
+  const bruto = await req.text();
+  let corpo: any = null;
+  try {
+    corpo = JSON.parse(bruto);
+  } catch {
+    return json({ ok: true });
+  }
+  const { entradas, falhas } = lerEntradas(corpo);
+  const ids = [...new Set([...entradas.map((x) => x.phoneNumberId), ...falhas.map((x) => x.phoneNumberId)])];
+  for (const pid of ids) {
+    const cred = await credDoPhoneId(db, pid);
+    if (!cred) continue;
+    // com app secret salvo, só aceita evento assinado pela Meta
+    if (cred.app_secret && !(await assinaturaValida(cred.app_secret, bruto, req.headers.get("x-hub-signature-256")))) {
+      console.error("webhook oficial: assinatura inválida");
+      return json({ erro: "assinatura inválida" }, 401);
+    }
+    for (const f of falhas.filter((x) => x.phoneNumberId === pid)) {
+      console.error(`[oficial] envio falhou para ${f.telefone.slice(-4)}: ${f.erro}`);
+    }
+    for (const en of entradas.filter((x) => x.phoneNumberId === pid)) {
+      const { data: numero } = await db.from("numeros").select("id, dono_id").eq("id", cred.numero_id).maybeSingle();
+      if (!numero) continue;
+      const { data: linha } = await db.from("contatos").select(CAMPOS_CONTATO).eq("dono_id", numero.dono_id).eq("telefone", en.telefone).maybeSingle();
+      await processarEntrada(cfg, {
+        donoId: numero.dono_id,
+        numeroId: numero.id,
+        telefone: en.telefone,
+        nome: en.nome,
+        texto: en.texto,
+        waId: en.waId || null,
+        anuncio: en.anuncio,
+        linha,
+        comprovante: en.ehComprovante && en.midiaId ? { wa_id: en.waId, midia_oficial: en.midiaId } : null,
+      });
+    }
+  }
   return json({ ok: true });
 }
 
@@ -886,6 +963,7 @@ Deno.serve(async (req) => {
     if (rota === "/gateway" && req.method === "POST") return await gateway(req);
     const cfg = await configMotor(db);
     if (rota === "/evolution" && req.method === "POST") return await evolution(req, cfg);
+    if (rota === "/oficial" && (req.method === "POST" || req.method === "GET")) return await oficial(req, cfg);
     if (rota === "/relogio" && req.method === "POST") return await relogio(req, cfg);
     if (rota === "/pagbank" && req.method === "POST") return await avisoPagBank(req, cfg);
     if (rota === "/livepix" && req.method === "POST") return await avisoLivePix(req, cfg);
