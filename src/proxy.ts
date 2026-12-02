@@ -30,6 +30,9 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const naLogin = request.nextUrl.pathname.startsWith("/login");
+  // páginas legais abertas (a Meta confere a política de privacidade sem login)
+  const publica = /^\/(privacidade|termos|exclusao-de-dados)(\/|$)/.test(request.nextUrl.pathname);
+  if (publica) return response;
 
   if (!user && !naLogin) {
     return NextResponse.redirect(new URL("/login", request.url));
