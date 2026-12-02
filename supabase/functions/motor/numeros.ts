@@ -78,8 +78,12 @@ export async function rotasNumeros(db: SupabaseClient, donoId: string, corpo: an
 
   if (acao === "status") {
     // diagnóstico dos números da API oficial (registro na Meta), só nos logs
-    const { data: oficiais } = await db.from("whatsapp_oficial").select("phone_number_id, token").eq("dono_id", donoId);
+    const { data: oficiais } = await db.from("whatsapp_oficial").select("phone_number_id, waba_id, token").eq("dono_id", donoId);
     for (const o of oficiais ?? []) {
+      if (o.waba_id) {
+        const a = await graph(o.token, "GET", `/${o.waba_id}/subscribed_apps`).catch((e) => ({ dados: String(e) }));
+        console.log(`[oficial] apps ${o.waba_id}: ${JSON.stringify((a as { dados: unknown }).dados).slice(0, 500)}`);
+      }
       const r = await graph(o.token, "GET", `/${o.phone_number_id}?fields=display_phone_number,status,platform_type,code_verification_status,name_status,account_mode,quality_rating`).catch((e) => ({ dados: String(e) }));
       console.log(`[oficial] diag ${o.phone_number_id}: ${JSON.stringify((r as { dados: unknown }).dados).slice(0, 500)}`);
     }
