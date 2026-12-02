@@ -1,7 +1,7 @@
 "use client";
 
 // Menu "Resumo": visão rápida de Vendas e Atendimento (cartões com ícone, vendas por período e por instância)
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { brl } from "@/lib/dinheiro";
 import { intervaloDias, type Periodo } from "@/modulos/trafego/api";
@@ -142,13 +142,13 @@ const I = {
 function Kpi({ icone, cor, nome, valor, tom }: { icone: ReactNode; cor: string; nome: string; valor: string; tom?: "verde" | "vermelho" | "roxo" }) {
   const corValor = tom === "verde" ? "text-[#1fbf7a]" : tom === "vermelho" ? "text-[#ff4d4d]" : tom === "roxo" ? "text-[#a78bfa]" : "text-texto";
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-borda bg-gradient-to-br from-cartao to-fundo p-3.5">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white" style={{ background: cor }}>
+    <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-borda bg-gradient-to-br from-cartao to-fundo p-2.5 sm:gap-3 sm:p-3.5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white sm:h-11 sm:w-11 [&>svg]:h-[18px] [&>svg]:w-[18px] sm:[&>svg]:h-5 sm:[&>svg]:w-5" style={{ background: cor }}>
         {icone}
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="truncate text-[13px] text-suave">{nome}</span>
-        <span className={`truncate text-lg font-bold tabular-nums sm:text-xl ${corValor}`}>{valor}</span>
+        <span className="text-[11.5px] leading-tight text-suave sm:truncate sm:text-[13px]">{nome}</span>
+        <span className={`whitespace-nowrap text-[14px] font-bold tracking-tight tabular-nums sm:text-xl sm:tracking-normal ${corValor}`}>{valor}</span>
       </span>
     </div>
   );
@@ -156,7 +156,7 @@ function Kpi({ icone, cor, nome, valor, tom }: { icone: ReactNode; cor: string; 
 
 function Painel({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-3xl border border-borda bg-cartao p-5">
+    <section className="flex min-w-0 flex-col gap-4 overflow-hidden rounded-3xl border border-borda bg-cartao p-4 sm:p-5">
       <h2 className="flex items-center gap-3 text-lg font-semibold">
         <span className="h-6 w-1.5 rounded-full" style={{ background: `linear-gradient(180deg, ${ROXO}, #c084fc)` }} />
         {titulo}
@@ -167,7 +167,8 @@ function Painel({ titulo, children }: { titulo: string; children: ReactNode }) {
 }
 
 /** Curva suave (Catmull-Rom → Bézier). */
-function caminho(pts: [number, number][]) {
+function caminho(pts: [number, number][], minY: number, maxY: number) {
+  const cl = (y: number) => Math.min(maxY, Math.max(minY, y));
   if (pts.length < 2) return "";
   let d = `M${pts[0][0]},${pts[0][1]}`;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -175,18 +176,40 @@ function caminho(pts: [number, number][]) {
     const p1 = pts[i];
     const p2 = pts[i + 1];
     const p3 = pts[i + 2] ?? p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, cl(p1[1] + (p2[1] - p0[1]) / 6)];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, cl(p2[1] - (p3[1] - p1[1]) / 6)];
     d += ` C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p2[0]},${p2[1]}`;
   }
   return d;
 }
 
-function GraficoLinha({ pontos, formatar }: { pontos: { rot: string; v: number }[]; formatar: (v: number) => string }) {
-  const W = 560;
-  const H = 240;
+/** Largura real do contêiner, para o gráfico não esticar o texto. */
+function useLargura() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
+
+function GraficoLinha(props: { pontos: { rot: string; v: number }[]; formatar: (v: number) => string }) {
+  const [ref, w] = useLargura();
+  return (
+    <div ref={ref} className="w-full min-w-0">
+      {w > 0 && <LinhaSvg {...props} W={w} />}
+    </div>
+  );
+}
+
+function LinhaSvg({ pontos, formatar, W }: { pontos: { rot: string; v: number }[]; formatar: (v: number) => string; W: number }) {
+  const H = W < 500 ? 200 : 250;
   const esq = 8;
-  const dir = 44;
+  const dir = 52;
   const topo = 14;
   const base = 26;
   const max = Math.max(...pontos.map((p) => p.v), 0);
@@ -195,14 +218,14 @@ function GraficoLinha({ pontos, formatar }: { pontos: { rot: string; v: number }
   const x = (i: number) => esq + (pontos.length === 1 ? 0 : (i / (pontos.length - 1)) * (W - esq - dir));
   const y = (v: number) => topo + (1 - v / teto) * (H - topo - base);
   const pts = pontos.map((p, i) => [x(i), y(p.v)] as [number, number]);
-  const linha = caminho(pts);
+  const linha = caminho(pts, topo, H - base);
   const area = `${linha} L${pts[pts.length - 1][0]},${H - base} L${pts[0][0]},${H - base} Z`;
   const marcas = [0, 0.33, 0.66, 1].map((f) => teto * f);
-  const passo = Math.max(1, Math.ceil(pontos.length / 7));
+  const passo = Math.max(1, Math.ceil(pontos.length / Math.max(3, Math.floor((W - dir) / 60))));
   const mostrarPontos = pontos.length <= 31;
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Gráfico por período">
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label="Gráfico por período">
       <defs>
         <linearGradient id="areaRoxa" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={ROXO} stopOpacity="0.35" />
@@ -242,9 +265,9 @@ function GraficoBarras({ itens, formatar }: { itens: { nome: string; v: number }
   const max = Math.max(...itens.map((i) => i.v), 0);
   if (!itens.length || max === 0) return <p className="py-10 text-center text-sm text-suave">Nenhum dado no período</p>;
   return (
-    <div className="flex h-56 items-end gap-3 overflow-x-auto pb-1">
+    <div className="flex h-56 min-w-0 items-end gap-2 overflow-x-auto pb-1 sm:gap-3">
       {itens.map((it) => (
-        <div key={it.nome} className="flex h-full min-w-14 flex-1 flex-col items-center justify-end gap-1.5" title={`${it.nome}: ${formatar(it.v)}`}>
+        <div key={it.nome} className="flex h-full min-w-12 flex-1 flex-col items-center justify-end gap-1.5" title={`${it.nome}: ${formatar(it.v)}`}>
           <span className="text-xs font-semibold tabular-nums">{formatar(it.v)}</span>
           <div className="w-full max-w-12 rounded-t-full rounded-b-md bg-[#2563eb]" style={{ height: `${Math.max(6, (it.v / max) * 100)}%` }} />
           <span className="w-full truncate text-center text-[11px] text-suave">{it.nome}</span>
@@ -295,9 +318,9 @@ export function ResumoCliente() {
   const ticket = v && v.vendas > 0 ? brl(Math.round(v.receita / v.vendas)) : "—";
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+    <div className="flex w-full min-w-0 flex-col gap-4">
       {/* abas */}
-      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-borda bg-cartao p-1.5" role="tablist" aria-label="Resumo">
+      <div className="grid min-w-0 grid-cols-2 gap-1 rounded-2xl border border-borda bg-cartao p-1.5" role="tablist" aria-label="Resumo">
         {(
           [
             { v: "vendas", nome: "Vendas", icone: I.sacola },
@@ -322,14 +345,14 @@ export function ResumoCliente() {
       </div>
 
       {/* período e filtros */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <div className="flex flex-wrap gap-1 rounded-full border border-borda bg-cartao p-1">
+      <div className="flex min-w-0 items-center justify-end gap-2">
+        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-full border border-borda bg-cartao p-1 sm:flex-none">
           {PERIODOS.map((p) => (
             <button
               key={p.v}
               type="button"
               onClick={() => setPeriodo(p.v)}
-              className={`min-h-9 rounded-full px-3.5 text-sm ${periodo === p.v ? "bg-elevado font-semibold text-texto" : "text-suave hover:text-texto"}`}
+              className={`min-h-9 shrink-0 rounded-full px-2.5 text-[13px] sm:px-3.5 sm:text-sm ${periodo === p.v ? "bg-elevado font-semibold text-texto" : "text-suave hover:text-texto"}`}
             >
               {p.nome}
             </button>
@@ -340,7 +363,7 @@ export function ResumoCliente() {
           onClick={() => setVerFiltros((x) => !x)}
           aria-label="Filtros"
           aria-expanded={verFiltros}
-          className={`grid h-11 w-11 place-items-center rounded-full border ${numero ? "border-[#8b5cf6] text-[#a78bfa]" : "border-borda text-texto"} bg-cartao hover:bg-elevado`}
+          className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border sm:h-11 sm:w-11 ${numero ? "border-[#8b5cf6] text-[#a78bfa]" : "border-borda text-texto"} bg-cartao hover:bg-elevado`}
         >
           {I.filtro}
         </button>
@@ -368,7 +391,7 @@ export function ResumoCliente() {
 
       {v && aba === "vendas" && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             <Kpi icone={I.lead} cor="#2563eb" nome="Novos leads" valor={num(v.leads)} />
             <Kpi icone={I.dinheiro} cor="#0f9b6c" nome="Receita" valor={brl(v.receita)} tom="verde" />
             <Kpi icone={I.ticket} cor="#7c3aed" nome="Ticket médio" valor={ticket} tom="verde" />
@@ -378,27 +401,27 @@ export function ResumoCliente() {
             <Kpi icone={I.raio} cor="#ea580c" nome="ROAS" valor={roas} />
             <Kpi icone={I.porcento} cor="#e879f9" nome="Taxa de conv." valor={pct(v.vendas, v.leads)} tom="roxo" />
           </div>
-          <div className="grid gap-4 lg:grid-cols-5">
-            <div className="lg:col-span-3">
+          <div className="grid min-w-0 gap-4 lg:grid-cols-5">
+            <div className="min-w-0 lg:col-span-3">
               <Painel titulo="Vendas por período">
                 <GraficoLinha pontos={v.serie.map((s) => ({ rot: s.rot, v: s.vendas }))} formatar={(x) => num(Math.round(x))} />
               </Painel>
             </div>
-            <div className="lg:col-span-2">
+            <div className="min-w-0 lg:col-span-2">
               <Painel titulo="Vendas por instância">
                 <GraficoBarras itens={v.por_instancia.map((i) => ({ nome: nomeInstancia(i.nome), v: Number(i.vendas ?? 0) }))} formatar={num} />
               </Painel>
             </div>
           </div>
           <Painel titulo="Receita por período">
-            <GraficoLinha pontos={v.serie.map((s) => ({ rot: s.rot, v: s.receita }))} formatar={(x) => brl(Math.round(x)).replace(",00", "")} />
+            <GraficoLinha pontos={v.serie.map((s) => ({ rot: s.rot, v: s.receita }))} formatar={(x) => `R$ ${Math.round(x / 100).toLocaleString("pt-BR")}`} />
           </Painel>
         </>
       )}
 
       {a && aba === "atendimento" && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             <Kpi icone={I.lead} cor="#2563eb" nome="Novos leads" valor={num(a.leads)} />
             <Kpi icone={I.check} cor="#0f9b6c" nome="Responderam" valor={`${num(a.responderam)} · ${pct(a.responderam, a.leads)}`} tom="verde" />
             <Kpi icone={I.balao} cor="#4f46e5" nome="Conversas no período" valor={num(a.conversas)} />
@@ -408,13 +431,13 @@ export function ResumoCliente() {
             <Kpi icone={I.pessoa} cor="#e879f9" nome="Atendidos por humano" valor={num(a.com_humano)} tom="roxo" />
             <Kpi icone={I.pessoa} cor="#0f9b6c" nome="Mensagens do humano" valor={num(a.msgs_humano)} />
           </div>
-          <div className="grid gap-4 lg:grid-cols-5">
-            <div className="lg:col-span-3">
+          <div className="grid min-w-0 gap-4 lg:grid-cols-5">
+            <div className="min-w-0 lg:col-span-3">
               <Painel titulo="Leads por período">
                 <GraficoLinha pontos={a.serie.map((s) => ({ rot: s.rot, v: s.leads }))} formatar={(x) => num(Math.round(x))} />
               </Painel>
             </div>
-            <div className="lg:col-span-2">
+            <div className="min-w-0 lg:col-span-2">
               <Painel titulo="Leads por instância">
                 <GraficoBarras itens={a.por_instancia.map((i) => ({ nome: nomeInstancia(i.nome), v: Number(i.leads ?? 0) }))} formatar={num} />
               </Painel>
