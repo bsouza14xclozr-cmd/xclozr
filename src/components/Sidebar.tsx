@@ -33,6 +33,15 @@ const itens: Item[] = [
     ),
   },
   {
+    href: "/resumo",
+    label: "Resumo",
+    icon: (
+      <svg {...iconProps}>
+        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+      </svg>
+    ),
+  },
+  {
     href: "/numeros",
     label: "Números",
     icon: (
