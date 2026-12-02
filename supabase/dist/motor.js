@@ -9,30 +9,30 @@ function normalizar(s) {
 function palavras(lista) {
   return (lista ?? "").split(",").map((p) => normalizar(p)).filter(Boolean);
 }
-function contemAlguma(texto2, lista) {
-  const t = ` ${normalizar(texto2).replace(/[^\p{L}\p{N}\s]/gu, " ")} `;
+function contemAlguma(texto, lista) {
+  const t = ` ${normalizar(texto).replace(/[^\p{L}\p{N}\s]/gu, " ")} `;
   return lista.some((p) => t.includes(` ${p} `) || p.includes(" ") && t.includes(p));
 }
-function negou(texto2) {
-  const t = ` ${normalizar(texto2).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ")} `;
+function negou(texto) {
+  const t = ` ${normalizar(texto).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ")} `;
   return / (nao|naum|naon|nao quero|n|nem|nunca|jamais|dispenso|sem interesse) /.test(t);
 }
-function querInformacao(texto2) {
-  const t = ` ${normalizar(texto2).replace(/[^\p{L}\p{N}\s?]/gu, " ").replace(/\s+/g, " ")} `;
+function querInformacao(texto) {
+  const t = ` ${normalizar(texto).replace(/[^\p{L}\p{N}\s?]/gu, " ").replace(/\s+/g, " ")} `;
   return /\?/.test(t) || / (quero|queria|gostaria de|preciso) (saber|entender|ver|conhecer|mais informac|informac|detalhes)/.test(t) || / (como funciona|o que vem|o que e|mais info|me explica|explica melhor) /.test(t);
 }
 var ACEITES = ["sim", "quero", "pode", "manda", "mande", "bora", "aceito", "claro", "ok", "combinado", "fechado", "beleza", "blz", "positivo", "vamos", "vamo", "desejo", "gostaria", "fechou", "pode ser", "pode mandar", "quero sim", "manda sim", "pode enviar", "envia", "envie", "uhum", "s"];
 function semRepeticao(t) {
   return normalizar(t).replace(/([a-z])\1{2,}/g, "$1").replace(/([a-z])\1(?=\b)/g, "$1");
 }
-function aceitou(texto2, extras = []) {
-  if (negou(texto2) || querInformacao(texto2)) return false;
-  const t = semRepeticao(texto2).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+function aceitou(texto, extras = []) {
+  if (negou(texto) || querInformacao(texto)) return false;
+  const t = semRepeticao(texto).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
   if (!t || t.split(" ").length > 12) return false;
   return contemAlguma(t, [...ACEITES, ...extras.map(semRepeticao)]);
 }
-function ehReacao(texto2) {
-  const t = normalizar(texto2).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+function ehReacao(texto) {
+  const t = normalizar(texto).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
   if (!t) return true;
   return /^(amem|amen|amem amem|gloria( a deus)?|aleluia|deus (e bom|abencoe|te abencoe)|obrigad[oa]|obg|valeu|vlw|isso|isso mesmo|show|top|legal|entendi|ah ta|ata|blz|beleza|massa|perfeito|otimo|ok ok|kk+|haha+|rs+|hum+|hmm+)( [a-z]+)?$/.test(t);
 }
@@ -48,7 +48,7 @@ function primeiroNome(n) {
   if (!/\s/.test(bruto) && p.length > 12) return "";
   return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
 }
-function preencher(texto2, c, extra = {}) {
+function preencher(texto, c, extra = {}) {
   const vars = {
     ...c.campos,
     nome: primeiroNome(c.nome) || primeiroNome(c.campos.nome ?? null) || "",
@@ -56,7 +56,7 @@ function preencher(texto2, c, extra = {}) {
     telefone: c.telefone,
     ...extra
   };
-  return (texto2 ?? "").replace(/\{([a-z0-9_]+)\}/gi, (m, k) => k.toLowerCase() in vars ? vars[k.toLowerCase()] : m).replace(/ {2,}/g, " ").replace(/[ \t]*,[ \t]*([!?.])/g, "$1").replace(/(^|\n)[ \t]*,[ \t]*(\p{L})/gu, (_m, ini, l) => ini + l.toUpperCase());
+  return (texto ?? "").replace(/\{([a-z0-9_]+)\}/gi, (m, k) => k.toLowerCase() in vars ? vars[k.toLowerCase()] : m).replace(/ {2,}/g, " ").replace(/[ \t]*,[ \t]*([!?.])/g, "$1").replace(/(^|\n)[ \t]*,[ \t]*(\p{L})/gu, (_m, ini, l) => ini + l.toUpperCase());
 }
 function token() {
   return Math.random().toString(36).slice(2, 10);
@@ -65,8 +65,8 @@ function minutos(n, padrao) {
   const v = Number(n);
   return Number.isFinite(v) && v > 0 ? v : padrao;
 }
-function addMin(d2, min) {
-  return new Date(d2.getTime() + min * 6e4);
+function addMin(d, min) {
+  return new Date(d.getTime() + min * 6e4);
 }
 function no(f, id) {
   return f.grafo.nodes.find((n) => n.id === id) ?? null;
@@ -87,23 +87,23 @@ async function enviar(ctx, c, s) {
   await ctx.envio.enviar(c, s);
   await ctx.store.registrarMensagemRobo(c, s);
 }
-async function enviarTexto(ctx, c, texto2, esperaMs = 1500) {
-  const t = preencher(texto2, c).trim();
+async function enviarTexto(ctx, c, texto, esperaMs = 1500) {
+  const t = preencher(texto, c).trim();
   if (t) await enviar(ctx, c, { tipo: "texto", texto: t, esperaMs });
 }
-async function enviarRespostaIA(ctx, c, texto2, dividir) {
-  const partes = dividir ? texto2.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 4) : [texto2.trim()];
+async function enviarRespostaIA(ctx, c, texto, dividir) {
+  const partes = dividir ? texto.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 4) : [texto.trim()];
   for (const p of partes) await enviar(ctx, c, { tipo: "texto", texto: p, esperaMs: Math.min(6e3, 900 + p.length * 35) });
 }
 function tipoDaChave(chave) {
   const k = chave.trim();
   if (/@/.test(k)) return "email";
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k)) return "random";
-  const d2 = k.replace(/\D/g, "");
-  if (/^\+/.test(k) || d2.length >= 12 && d2.startsWith("55")) return "phone";
-  if (d2.length === 14) return "cnpj";
-  if (d2.length === 11 && /[.-]/.test(k)) return "cpf";
-  return d2.length === 11 ? "cpf" : "random";
+  const d = k.replace(/\D/g, "");
+  if (/^\+/.test(k) || d.length >= 12 && d.startsWith("55")) return "phone";
+  if (d.length === 14) return "cnpj";
+  if (d.length === 11 && /[.-]/.test(k)) return "cpf";
+  return d.length === 11 ? "cpf" : "random";
 }
 var NOME_TIPO_CHAVE = { email: "e-mail", cpf: "CPF", cnpj: "CNPJ", phone: "celular", random: "aleatória" };
 var MSG_COMPROVANTE = "Conseguiu fazer o Pix? 🙏 Se já pagou, me manda o print do comprovante aqui que eu já te libero o material!";
@@ -406,8 +406,8 @@ ${pix.link}`, esperaMs: 800 });
     }
     case "entregar": {
       const produto = cfg.produtoId ? await ctx.store.produto(String(cfg.produtoId)) : null;
-      const texto2 = cfg.texto || produto?.mensagem_entrega || "Pagamento confirmado! ✅";
-      await enviarTexto(ctx, c, preencher(texto2, c, produto ? { produto: produto.nome, preco: brl(produto.preco_centavos) } : {}));
+      const texto = cfg.texto || produto?.mensagem_entrega || "Pagamento confirmado! ✅";
+      await enviarTexto(ctx, c, preencher(texto, c, produto ? { produto: produto.nome, preco: brl(produto.preco_centavos) } : {}));
       if (produto?.entrega_conteudo) {
         if (produto.entrega_tipo === "arquivo") {
           await enviar(ctx, c, { tipo: "arquivo", url: produto.entrega_conteudo, nome: produto.nome, esperaMs: 1e3 });
@@ -485,7 +485,7 @@ async function avaliarRegra(ctx, c, r, ultimaMensagem) {
     case "dia_semana": {
       const dias = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
       const hoje = dias[diaBrasilia(ctx.store.agora())];
-      const lista = palavras(valor).map((d2) => d2.slice(0, 3));
+      const lista = palavras(valor).map((d) => d.slice(0, 3));
       const e = lista.includes(hoje);
       return r.operador === "nao_e" ? !e : e;
     }
@@ -510,14 +510,14 @@ function paraMin(hhmm) {
   if (!m) return null;
   return Number(m[1]) * 60 + Number(m[2] ?? 0);
 }
-function horaBrasilia(d2) {
-  const b = new Date(d2.getTime() - 3 * 36e5);
+function horaBrasilia(d) {
+  const b = new Date(d.getTime() - 3 * 36e5);
   return b.getUTCHours() * 60 + b.getUTCMinutes();
 }
-function diaBrasilia(d2) {
-  return new Date(d2.getTime() - 3 * 36e5).getUTCDay();
+function diaBrasilia(d) {
+  return new Date(d.getTime() - 3 * 36e5).getUTCDay();
 }
-async function receberMensagem(ctx, c, funilPadrao, texto2, op = {}) {
+async function receberMensagem(ctx, c, funilPadrao, texto, op = {}) {
   if (!c.ja_respondeu && (c.bloco_atual || c.finalizado)) {
     await patch(ctx, c, { ja_respondeu: true });
     await evento(ctx, c, "respondeu");
@@ -525,14 +525,14 @@ async function receberMensagem(ctx, c, funilPadrao, texto2, op = {}) {
   if (!c.robo_ativo) return;
   if (!c.funil_id || !c.bloco_atual && !c.finalizado) {
     const f = c.funil_id && await ctx.store.funil(c.funil_id) || await funilPadrao();
-    if (f) await iniciar(ctx, c, f, op.atrasada ? "" : texto2);
+    if (f) await iniciar(ctx, c, f, op.atrasada ? "" : texto);
     return;
   }
   if (c.finalizado && !c.aguardando && !c.pix_ativo) {
     const atual = await ctx.store.funil(c.funil_id);
     if (!atual || atual.ativo === false || !await ctx.store.jaComprou(c)) {
       const f = await funilPadrao();
-      if (f) await iniciar(ctx, c, f, texto2);
+      if (f) await iniciar(ctx, c, f, texto);
       return;
     }
   }
@@ -540,7 +540,7 @@ async function receberMensagem(ctx, c, funilPadrao, texto2, op = {}) {
   if (!funil) return;
   const ag = c.aguardando;
   if (!ag) {
-    if (c.pix_ativo && !op.atrasada) await duvidaComPixAberto(ctx, c, funil, texto2);
+    if (c.pix_ativo && !op.atrasada) await duvidaComPixAberto(ctx, c, funil, texto);
     return;
   }
   const n = no(funil, ag.bloco);
@@ -550,7 +550,7 @@ async function receberMensagem(ctx, c, funilPadrao, texto2, op = {}) {
     await ctx.store.cancelarAgendamentos(c, ["timeout", "esperar"]);
     await ctx.store.registrarExecucao(c, funil.id, n.id, saida);
     await patch(ctx, c, { aguardando: null });
-    await executarDesde(ctx, c, funil, proximo(funil, n.id, saida), texto2);
+    await executarDesde(ctx, c, funil, proximo(funil, n.id, saida), texto);
   };
   const repetir = async (msg, extra = {}) => {
     await enviarTexto(ctx, c, msg);
@@ -559,7 +559,7 @@ async function receberMensagem(ctx, c, funilPadrao, texto2, op = {}) {
   switch (ag.tipo) {
     case "pergunta": {
       const tipo = cfg.tipoResposta ?? "texto";
-      const t = texto2.trim();
+      const t = texto.trim();
       const valido = tipo === "qualquer" || tipo === "numero" && /\d/.test(t) || tipo === "email" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t) || tipo === "texto" && t.length > 0;
       if (valido) {
         if (cfg.salvarEm) {
@@ -575,28 +575,28 @@ async function receberMensagem(ctx, c, funilPadrao, texto2, op = {}) {
     }
     case "menu": {
       const opcoes = cfg.opcoes ?? [];
-      const num = texto2.match(/\d+/);
+      const num = texto.match(/\d+/);
       let i = num ? Number(num[0]) - 1 : -1;
-      if (!(i >= 0 && i < opcoes.length)) i = opcoes.findIndex((o) => normalizar(texto2).includes(normalizar(o)) && normalizar(o).length > 0);
-      if (i < 0) i = opcaoPorPalavra(texto2, opcoes);
+      if (!(i >= 0 && i < opcoes.length)) i = opcoes.findIndex((o) => normalizar(texto).includes(normalizar(o)) && normalizar(o).length > 0);
+      if (i < 0) i = opcaoPorPalavra(texto, opcoes);
       if (i >= 0) return seguir(`opcao_${i}`);
       if (op.atrasada) return;
       if (ag.tentativas >= 1) return;
       const lista = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
-      return repetir(ehReacao(texto2) ? `🙏 Só pra eu te mostrar o certo, me conta: é pra onde?
+      return repetir(ehReacao(texto) ? `🙏 Só pra eu te mostrar o certo, me conta: é pra onde?
 
 ${lista}` : cfg.msgInvalida || `Me responde com o número da opção, tá? 🙂
 
 ${lista}`);
     }
     case "objecoes": {
-      const pergunta = querInformacao(texto2);
+      const pergunta = querInformacao(texto);
       const primeiraDoAtendente = Boolean(ag.atendente) && ag.tentativas === 0 && Boolean(ctx.ia);
-      if (!primeiraDoAtendente && !negou(texto2) && !pergunta && (contemAlguma(texto2, palavras(cfg.palavrasCompra)) || contemAlguma(semRepeticao(texto2), palavras(cfg.palavrasCompra)))) return seguir("comprar");
-      const obj = (cfg.objecoes ?? []).find((o) => contemAlguma(texto2, palavras(o.palavras)));
+      if (!primeiraDoAtendente && !negou(texto) && !pergunta && (contemAlguma(texto, palavras(cfg.palavrasCompra)) || contemAlguma(semRepeticao(texto), palavras(cfg.palavrasCompra)))) return seguir("comprar");
+      const obj = (cfg.objecoes ?? []).find((o) => contemAlguma(texto, palavras(o.palavras)));
       if (obj?.resposta && !ag.atendente) return repetir(obj.resposta);
-      const reacao = !(ag.atendente && ctx.ia) && ehReacao(texto2);
-      if (op.atrasada && (reacao || normalizar(texto2).length < 15)) return;
+      const reacao = !(ag.atendente && ctx.ia) && ehReacao(texto);
+      if (op.atrasada && (reacao || normalizar(texto).length < 15)) return;
       if (reacao) {
         if (ag.reacoes) return;
         return repetir(cfg.msgReacao || "🙏🙏 Quer que eu já gere seu Pix pra você receber agora?", { reacoes: 1 });
@@ -605,7 +605,7 @@ ${lista}`);
         const r = await ctx.ia(c, configIAObjecoes(cfg, Boolean(ag.atendente)));
         if (!("erro" in r)) {
           await enviarRespostaIA(ctx, c, r.resposta, Boolean(ag.atendente));
-          if (r.concluido && !primeiraDoAtendente && aceitou(texto2, palavras(cfg.palavrasCompra))) return seguir("comprar");
+          if (r.concluido && !primeiraDoAtendente && aceitou(texto, palavras(cfg.palavrasCompra))) return seguir("comprar");
           await patch(ctx, c, { aguardando: { ...ag, tentativas: ag.tentativas + 1 } });
           return;
         }
@@ -615,7 +615,7 @@ ${lista}`);
       return;
     }
     case "upsell": {
-      const aceitou2 = !negou(texto2) && contemAlguma(texto2, palavras(cfg.palavrasSim));
+      const aceitou2 = !negou(texto) && contemAlguma(texto, palavras(cfg.palavrasSim));
       if (n.data.tipo === "orderbump" && aceitou2 && cfg.produtoId) await patch(ctx, c, { campos: { ...c.campos, __bump: String(cfg.produtoId) } });
       return seguir(aceitou2 ? "aceitou" : "recusou");
     }
@@ -702,8 +702,8 @@ async function pixPago(ctx, c, pagamentoId) {
   await executarDesde(ctx, c, funil, proximo(funil, ativo.bloco, "pagou"), "");
 }
 var PALAVRAS_VAZIAS = /* @__PURE__ */ new Set(["na", "no", "em", "de", "do", "da", "pra", "para", "com", "o", "a", "os", "as", "um", "uma", "e", "ou", "meu", "minha"]);
-function opcaoPorPalavra(texto2, opcoes) {
-  const t = ` ${normalizar(texto2).replace(/[^\p{L}\p{N}\s]/gu, " ")} `;
+function opcaoPorPalavra(texto, opcoes) {
+  const t = ` ${normalizar(texto).replace(/[^\p{L}\p{N}\s]/gu, " ")} `;
   const achadas = opcoes.map((o, i) => ({ i, hits: normalizar(o).replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length >= 4 && !PALAVRAS_VAZIAS.has(w)).filter((w) => t.includes(` ${w} `) || t.includes(` ${w.slice(0, -1)} `)).length })).filter((x) => x.hits > 0).sort((a, b) => b.hits - a.hits);
   return achadas.length && (achadas.length === 1 || achadas[0].hits > achadas[1].hits) ? achadas[0].i : -1;
 }
@@ -738,13 +738,13 @@ function configIAObjecoes(cfg, atendente = false) {
     objetivo: 'o cliente dizer claramente que quer (ex.: "sim", "quero", "pode mandar", "combinado"). Pergunta, dúvida, comentário ou informação sobre ele NUNCA é aceite: nesses casos responda e pergunte se ele quer, com concluido false'
   };
 }
-async function duvidaComPixAberto(ctx, c, funil, texto2) {
-  if (ehReacao(texto2)) return;
+async function duvidaComPixAberto(ctx, c, funil, texto) {
+  if (ehReacao(texto)) return;
   const usos = Number(c.campos.__ia_pix ?? 0);
   if (usos >= 6) return;
   await patch(ctx, c, { campos: { ...c.campos, __ia_pix: String(usos + 1) } });
   const obj = funil.grafo.nodes.find((n) => n.data.tipo === "objecoes")?.data.config ?? {};
-  const resposta = (obj.objecoes ?? []).find((o) => contemAlguma(texto2, palavras(o.palavras)))?.resposta;
+  const resposta = (obj.objecoes ?? []).find((o) => contemAlguma(texto, palavras(o.palavras)))?.resposta;
   if (resposta) {
     await enviarTexto(ctx, c, resposta.replace(/\s*Posso gerar seu Pix\??/i, " Seu Pix está aqui em cima 👆"));
     return;
@@ -788,14 +788,14 @@ async function chamar(cfg, metodo, caminho, corpo) {
     body: corpo ? JSON.stringify(corpo) : void 0,
     signal: AbortSignal.timeout(2e4)
   });
-  const texto2 = await r.text();
+  const texto = await r.text();
   let j = {};
   try {
-    j = JSON.parse(texto2);
+    j = JSON.parse(texto);
   } catch {
   }
   if (!r.ok) {
-    const msg = (j.error_messages?.map((e) => [e.code, e.parameter_name, e.description].filter(Boolean).join(": ")).join("; ") || texto2.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 220);
+    const msg = (j.error_messages?.map((e) => [e.code, e.parameter_name, e.description].filter(Boolean).join(": ")).join("; ") || texto.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 220);
     let explicacao = msg || "sem detalhes";
     if (r.status === 401) explicacao = `token inválido para o ambiente ${cfg.ambiente === "sandbox" ? "Sandbox" : "Produção"} (${msg || "UNAUTHORIZED"})`;
     else if (r.status === 403 && /whitelist|allowlist|access_denied|não autorizad/i.test(msg)) explicacao = `sua conta ainda não está liberada para gerar Pix pela API (${msg})`;
@@ -806,8 +806,8 @@ async function chamar(cfg, metodo, caminho, corpo) {
   return j;
 }
 function telefoneBR(tel) {
-  const d2 = (tel ?? "").replace(/\D/g, "");
-  const m = d2.match(/^55(\d{2})(\d{8,9})$/);
+  const d = (tel ?? "").replace(/\D/g, "");
+  const m = d.match(/^55(\d{2})(\d{8,9})$/);
   return m ? [{ country: "55", area: m[1], number: m[2], type: "MOBILE" }] : void 0;
 }
 async function criarPixPagBank(cfg, donoId, p) {
@@ -841,13 +841,13 @@ function credenciaisLivePix(cfg) {
   const i = cfg.token.indexOf(":");
   return { id: cfg.token.slice(0, i), segredo: cfg.token.slice(i + 1) };
 }
-function erroLivePix(status, texto2) {
+function erroLivePix(status, texto) {
   let j = {};
   try {
-    j = JSON.parse(texto2);
+    j = JSON.parse(texto);
   } catch {
   }
-  const msg = (j.error_description || j.message || j.error || texto2.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() || "sem detalhes").slice(0, 220);
+  const msg = (j.error_description || j.message || j.error || texto.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() || "sem detalhes").slice(0, 220);
   if (status === 401 || /invalid_client/i.test(msg)) return new Error(`LivePix recusou (${status}): Client ID ou Client Secret errado (${msg})`);
   if (status === 403) return new Error(`LivePix recusou (403): a aplicação não tem permissão para pagamentos — marque as permissões de pagamentos e webhooks na aplicação (${msg})`);
   if (status === 429) return new Error("LivePix pediu para esperar (muitas chamadas seguidas). Tente de novo em 1 minuto.");
@@ -861,16 +861,16 @@ async function tokenLivePix(db2, donoId, cfg, renovar = false) {
     const corpo = new URLSearchParams({ grant_type: "client_credentials", client_id: id, client_secret: segredo });
     if (escopo) corpo.set("scope", escopo);
     const r = await fetch(LP_TOKEN, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body: corpo, signal: AbortSignal.timeout(2e4) });
-    const texto2 = await r.text();
+    const texto = await r.text();
     if (r.ok) {
-      const j = JSON.parse(texto2);
+      const j = JSON.parse(texto);
       cfg.acesso_token = j.access_token;
       cfg.acesso_expira = new Date(Date.now() + (j.expires_in ?? 3600) * 1e3).toISOString();
       await db2.from("gateway_config").update({ acesso_token: cfg.acesso_token, acesso_expira: cfg.acesso_expira }).eq("dono_id", donoId).eq("gateway", "livepix");
       return j.access_token;
     }
-    ultimo = erroLivePix(r.status, texto2);
-    if (!/scope/i.test(texto2)) break;
+    ultimo = erroLivePix(r.status, texto);
+    if (!/scope/i.test(texto)) break;
   }
   throw ultimo ?? new Error("LivePix não devolveu o token");
 }
@@ -883,10 +883,10 @@ async function livePix(db2, donoId, cfg, metodo, caminho, corpo) {
       body: corpo ? JSON.stringify(corpo) : void 0,
       signal: AbortSignal.timeout(2e4)
     });
-    const texto2 = await r.text();
+    const texto = await r.text();
     if (r.status === 401 && tentativa === 0) continue;
-    if (!r.ok) throw erroLivePix(r.status, texto2);
-    return texto2 ? JSON.parse(texto2) : {};
+    if (!r.ok) throw erroLivePix(r.status, texto);
+    return texto ? JSON.parse(texto) : {};
   }
   throw new Error("LivePix recusou o token");
 }
@@ -931,14 +931,14 @@ async function asaas(cfg, metodo, caminho, corpo) {
     body: corpo ? JSON.stringify(corpo) : void 0,
     signal: AbortSignal.timeout(2e4)
   });
-  const texto2 = await r.text();
+  const texto = await r.text();
   let j = {};
   try {
-    j = JSON.parse(texto2);
+    j = JSON.parse(texto);
   } catch {
   }
   if (!r.ok) {
-    const msg = (j.errors?.map((e) => e.description || e.code).join("; ") || texto2.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() || "sem detalhes").slice(0, 220);
+    const msg = (j.errors?.map((e) => e.description || e.code).join("; ") || texto.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() || "sem detalhes").slice(0, 220);
     if (r.status === 401) throw new Error(`Asaas recusou (401): chave de API inválida para o ambiente ${cfg.ambiente === "sandbox" ? "Sandbox" : "Produção"} (${msg})`);
     throw new Error(`Asaas recusou (${r.status}): ${msg}`);
   }
@@ -1158,12 +1158,12 @@ ${s.texto}
       const taxa = cfg ? Math.round(produto.preco_centavos * Number(cfg.taxa_percentual) / 100) + (cfg.taxa_fixa_centavos ?? 0) : 0;
       const gw = c.simulacao || manual ? null : await configGateway(db2, donoId);
       if (!c.simulacao && !manual && !gw) throw new Error("nenhum gateway conectado (Produtos → Gateway de Pix)");
-      const { data: anuncio2 } = await db2.from("contatos").select("anuncio_id").eq("id", c.id).maybeSingle();
+      const { data: anuncio } = await db2.from("contatos").select("anuncio_id").eq("id", c.id).maybeSingle();
       const { data, error } = await db2.from("pagamentos").insert({
         dono_id: donoId,
         contato_id: c.id,
         produto_id: produto.id,
-        anuncio_id: anuncio2?.anuncio_id ?? null,
+        anuncio_id: anuncio?.anuncio_id ?? null,
         tipo,
         valor_centavos: produto.preco_centavos,
         taxa_centavos: taxa,
@@ -1216,8 +1216,8 @@ ${s.texto}
     async marcarPixExpirado(id) {
       await db2.from("pagamentos").update({ status: "expirado" }).eq("id", id).eq("status", "pendente");
     },
-    async avisarDono(c, texto2) {
-      await db2.from("avisos").insert({ dono_id: donoId, contato_id: c.id, texto: texto2 });
+    async avisarDono(c, texto) {
+      await db2.from("avisos").insert({ dono_id: donoId, contato_id: c.id, texto });
     }
   };
 }
@@ -1296,9 +1296,9 @@ async function tempoHumano(s) {
     return Math.min(MAX_DELAY_TEXTO, variar(1800 + n * 55));
   }
   if (s.tipo === "audio") {
-    const d2 = await duracaoAudio(s.url);
-    if (!d2) return 6e3;
-    return Math.min(MAX_DELAY_AUDIO, Math.max(3e3, variar(d2 * 1e3 + 800)));
+    const d = await duracaoAudio(s.url);
+    if (!d) return 6e3;
+    return Math.min(MAX_DELAY_AUDIO, Math.max(3e3, variar(d * 1e3 + 800)));
   }
   if (s.tipo === "arquivo") return variar(3500);
   if (s.tipo === "botao_copiar" || s.tipo === "botao_pix") return variar(2500);
@@ -1385,12 +1385,12 @@ async function evo(cfg, metodo, rota, corpo) {
     body: corpo === void 0 ? void 0 : JSON.stringify(corpo),
     signal: AbortSignal.timeout(2e4)
   });
-  const texto2 = await r.text();
+  const texto = await r.text();
   let dados = null;
   try {
-    dados = JSON.parse(texto2);
+    dados = JSON.parse(texto);
   } catch {
-    dados = texto2;
+    dados = texto;
   }
   return { ok: r.ok, status: r.status, dados };
 }
@@ -1412,13 +1412,13 @@ async function definirWebhook(cfg, inst) {
   });
   return antigo.ok;
 }
-function qrDe(d2) {
-  const b = d2?.base64 ?? d2?.qrcode?.base64 ?? null;
+function qrDe(d) {
+  const b = d?.base64 ?? d?.qrcode?.base64 ?? null;
   if (!b || typeof b !== "string") return null;
   return b.startsWith("data:") ? b : `data:image/png;base64,${b}`;
 }
-function telefoneDe(d2) {
-  const jid = d2?.ownerJid ?? d2?.owner ?? d2?.instance?.owner ?? d2?.instance?.wuid;
+function telefoneDe(d) {
+  const jid = d?.ownerJid ?? d?.owner ?? d?.instance?.owner ?? d?.instance?.wuid;
   return jid ? jid.split("@")[0].split(":")[0] : null;
 }
 async function estadoEvolution(cfg, inst) {
@@ -1546,13 +1546,13 @@ function escolherFunil(funis, o) {
     const f = funis.find((x) => x.entrada?.campanhas?.includes(o.campanha));
     if (f) return { id: f.id, motivo: "campanha" };
   }
-  const texto2 = (o.texto ?? "").trim();
-  if (texto2) {
+  const texto = (o.texto ?? "").trim();
+  if (texto) {
     let melhor = null;
     for (const f of funis) {
       const lista = palavras(f.entrada?.palavras);
       if (!lista.length) continue;
-      const n = lista.filter((p) => contemAlguma(texto2, [p])).length;
+      const n = lista.filter((p) => contemAlguma(texto, [p])).length;
       if (n > 0 && (!melhor || n > melhor.n || n === melhor.n && f.padrao && !melhor.f.padrao)) melhor = { f, n };
     }
     if (melhor) return { id: melhor.f.id, motivo: "palavra-chave" };
@@ -1631,9 +1631,9 @@ ${m.texto}`;
     });
     const j2 = await r2.json().catch(() => ({}));
     if (!r2.ok) throw new Error(j2?.error?.message ?? `Claude ${r2.status}`);
-    const texto3 = (j2.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("");
+    const texto2 = (j2.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("");
     return {
-      texto: texto3,
+      texto: texto2,
       entrada: j2.usage?.input_tokens ?? 0,
       saida: j2.usage?.output_tokens ?? 0,
       cacheLeitura: j2.usage?.cache_read_input_tokens ?? 0,
@@ -1661,9 +1661,9 @@ ${m.texto}`;
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j?.error?.message ?? `Gemini ${r.status}`);
-  const texto2 = (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+  const texto = (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
   const cache = j.usageMetadata?.cachedContentTokenCount ?? 0;
-  return { texto: texto2, entrada: (j.usageMetadata?.promptTokenCount ?? 0) - cache, saida: j.usageMetadata?.candidatesTokenCount ?? 0, cacheLeitura: cache, cacheEscrita: 0 };
+  return { texto, entrada: (j.usageMetadata?.promptTokenCount ?? 0) - cache, saida: j.usageMetadata?.candidatesTokenCount ?? 0, cacheLeitura: cache, cacheEscrita: 0 };
 }
 function montarSistema(c, b) {
   const nome = primeiroNome(c.nome) || primeiroNome(c.campos?.nome ?? null);
@@ -1739,7 +1739,7 @@ async function lerComprovante(db2, donoId, contatoId, base64, mime) {
   const pdf = mime.includes("pdf");
   const sinal = AbortSignal.timeout(45e3);
   try {
-    let texto2 = "";
+    let texto = "";
     let entrada = 0;
     let saida = 0;
     if (cfg.provedor === "gemini") {
@@ -1766,7 +1766,7 @@ async function lerComprovante(db2, donoId, contatoId, base64, mime) {
         if (!(r.status === 503 || r.status === 429 || r.status === 500 || /demand|overload|unavailable/i.test(ultimoErro))) break;
       }
       if (ultimoErro) throw new Error(ultimoErro);
-      texto2 = (j2.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+      texto = (j2.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
       entrada = j2.usageMetadata?.promptTokenCount ?? 0;
       saida = j2.usageMetadata?.candidatesTokenCount ?? 0;
     } else if (cfg.provedor === "anthropic") {
@@ -1779,7 +1779,7 @@ async function lerComprovante(db2, donoId, contatoId, base64, mime) {
       });
       const j2 = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j2?.error?.message ?? `Claude ${r.status}`);
-      texto2 = (j2.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("");
+      texto = (j2.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("");
       entrada = j2.usage?.input_tokens ?? 0;
       saida = j2.usage?.output_tokens ?? 0;
     } else {
@@ -1797,12 +1797,12 @@ async function lerComprovante(db2, donoId, contatoId, base64, mime) {
       });
       const j2 = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j2?.error?.message ?? `OpenAI ${r.status}`);
-      texto2 = String(j2.choices?.[0]?.message?.content ?? "");
+      texto = String(j2.choices?.[0]?.message?.content ?? "");
       entrada = j2.usage?.prompt_tokens ?? 0;
       saida = j2.usage?.completion_tokens ?? 0;
     }
     await db2.from("ia_uso").insert({ dono_id: donoId, contato_id: contatoId, provedor: cfg.provedor, modelo: cfg.modelo, tokens_entrada: entrada, tokens_saida: saida, simulacao: false });
-    const j = extrairJson(texto2);
+    const j = extrairJson(texto);
     if (!j) return { erro: "a IA não conseguiu ler o comprovante" };
     return {
       e_comprovante_pix: j.e_comprovante_pix === true,
@@ -1845,25 +1845,25 @@ function chaveEnviada(c) {
   const em = c.campos?.[MARCA_CHAVE];
   return Boolean(em && Date.now() - new Date(em).getTime() < VALIDADE_MARCA_MS);
 }
-function pareceChavePix(mensagem, texto2) {
+function pareceChavePix(mensagem, texto) {
   const bruto = JSON.stringify(mensagem ?? {});
   if (/payment_info|pix_key|"pixKey"|paymentInvite|merchant_name/i.test(bruto)) return true;
-  if (!/\bpix\b/i.test(texto2)) return false;
-  return /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(texto2) || // aleatória
-  /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/.test(texto2) || // CPF
-  /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/.test(texto2) || // CNPJ
-  /[\w.+-]+@[\w-]+\.[\w.]+/.test(texto2) || // e-mail
-  /\(?\d{2}\)?\s?9?\d{4}-?\d{4}/.test(texto2);
+  if (!/\bpix\b/i.test(texto)) return false;
+  return /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(texto) || // aleatória
+  /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/.test(texto) || // CPF
+  /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/.test(texto) || // CNPJ
+  /[\w.+-]+@[\w-]+\.[\w.]+/.test(texto) || // e-mail
+  /\(?\d{2}\)?\s?9?\d{4}-?\d{4}/.test(texto);
 }
-async function falar(ctx, c, texto2) {
-  const s = { tipo: "texto", texto: texto2, esperaMs: 1500 };
+async function falar(ctx, c, texto) {
+  const s = { tipo: "texto", texto, esperaMs: 1500 };
   await ctx.envio.enviar(c, s);
   await ctx.store.registrarMensagemRobo(c, s);
 }
-async function baixarMidia(d2, instancia, waId) {
-  const r = await fetch(`${d2.evolution.url.replace(/\/+$/, "")}/chat/getBase64FromMediaMessage/${encodeURIComponent(instancia)}`, {
+async function baixarMidia(d, instancia, waId) {
+  const r = await fetch(`${d.evolution.url.replace(/\/+$/, "")}/chat/getBase64FromMediaMessage/${encodeURIComponent(instancia)}`, {
     method: "POST",
-    headers: { "content-type": "application/json", apikey: d2.evolution.apikey },
+    headers: { "content-type": "application/json", apikey: d.evolution.apikey },
     body: JSON.stringify({ message: { key: { id: waId } }, convertToMp4: false }),
     signal: AbortSignal.timeout(3e4)
   });
@@ -1877,26 +1877,26 @@ function diaBR(desloc = 0, base2) {
   return new Date(t + desloc * 864e5).toISOString().slice(0, 10);
 }
 var brl2 = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-async function conferirComprovante(d2, donoId, c, dados) {
-  const ctx = d2.ctx(donoId, c);
+async function conferirComprovante(d, donoId, c, dados) {
+  const ctx = d.ctx(donoId, c);
   const tentativa = Number(dados.tentativa ?? 0);
-  const gw = await configGateway(d2.db, donoId);
+  const gw = await configGateway(d.db, donoId);
   let leitura = dados.leitura;
   if (!leitura) {
-    const { data: num } = await d2.db.from("numeros").select("instancia").eq("id", c.numero_id ?? "").maybeSingle();
+    const { data: num } = await d.db.from("numeros").select("instancia").eq("id", c.numero_id ?? "").maybeSingle();
     if (!num) return;
     let midia;
     try {
-      midia = await baixarMidia(d2, num.instancia, String(dados.wa_id));
+      midia = await baixarMidia(d, num.instancia, String(dados.wa_id));
     } catch (e) {
       ctx.log?.(`comprovante: não baixei a mídia (${e.message})`);
       return;
     }
-    const r = await lerComprovante(d2.db, donoId, c.id, midia.base64, midia.mime);
+    const r = await lerComprovante(d.db, donoId, c.id, midia.base64, midia.mime);
     if ("erro" in r) {
       if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro o pagamento por aqui.");
       if (tentativa + 1 < 5) {
-        await d2.agendar(c, new Date(Date.now() + 2 * 6e4), { wa_id: dados.wa_id, tentativa: tentativa + 1 });
+        await d.agendar(c, new Date(Date.now() + 2 * 6e4), { wa_id: dados.wa_id, tentativa: tentativa + 1 });
         return;
       }
       await ctx.store.avisarDono(c, `Chegou um comprovante e a IA não conseguiu ler (${r.erro}). Confira e entregue pelo 📦 no Conversas.`);
@@ -1905,14 +1905,14 @@ async function conferirComprovante(d2, donoId, c, dados) {
     leitura = r;
   }
   if (!leitura.e_comprovante_pix || !leitura.valor_centavos) return;
-  const { data: pg } = c.pix_ativo ? await d2.db.from("pagamentos").select("id, valor_centavos, gateway").eq("id", c.pix_ativo.pagamento_id).maybeSingle() : { data: null };
+  const { data: pg } = c.pix_ativo ? await d.db.from("pagamentos").select("id, valor_centavos, gateway").eq("id", c.pix_ativo.pagamento_id).maybeSingle() : { data: null };
   const pelaChave = pg?.gateway === "chave";
   if (!pelaChave && gw?.gateway === "asaas") {
-    const achado = await procurarNoAsaas(d2, gw, leitura);
-    if (achado) return registrarPago(d2, ctx, donoId, c, "asaas", achado.id, leitura.valor_centavos);
+    const achado = await procurarNoAsaas(d, gw, leitura);
+    if (achado) return registrarPago(d, ctx, donoId, c, "asaas", achado.id, leitura.valor_centavos);
     if (tentativa + 1 < MAX_TENTATIVAS) {
       if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro o pagamento por aqui.");
-      await d2.agendar(c, new Date(Date.now() + 3 * 6e4), { wa_id: dados.wa_id, tentativa: tentativa + 1, leitura });
+      await d.agendar(c, new Date(Date.now() + 3 * 6e4), { wa_id: dados.wa_id, tentativa: tentativa + 1, leitura });
       return;
     }
   }
@@ -1923,16 +1923,16 @@ async function conferirComprovante(d2, donoId, c, dados) {
   }
   let esperados = pg ? [pg.valor_centavos] : [];
   if (!pg) {
-    const { data: produtos } = await d2.db.from("produtos").select("preco_centavos").eq("dono_id", donoId).eq("ativo", true);
+    const { data: produtos } = await d.db.from("produtos").select("preco_centavos").eq("dono_id", donoId).eq("ativo", true);
     esperados = (produtos ?? []).map((p) => p.preco_centavos);
   }
   let usado = false;
   if (leitura.id_transacao) {
-    const { data: u } = await d2.db.from("pagamentos").select("id").eq("dono_id", donoId).eq("gateway", "chave").eq("gateway_id", leitura.id_transacao).limit(1);
+    const { data: u } = await d.db.from("pagamentos").select("id").eq("dono_id", donoId).eq("gateway", "chave").eq("gateway_id", leitura.id_transacao).limit(1);
     usado = Boolean(u?.length);
   }
   const problemas = problemasDoComprovante(leitura, { esperados, chave, usado, agora: /* @__PURE__ */ new Date() });
-  if (!problemas.length) return registrarPago(d2, ctx, donoId, c, "chave", leitura.id_transacao, leitura.valor_centavos);
+  if (!problemas.length) return registrarPago(d, ctx, donoId, c, "chave", leitura.id_transacao, leitura.valor_centavos);
   if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro e te respondo, tá?");
   await ctx.store.avisarDono(
     c,
@@ -1961,11 +1961,11 @@ function problemasDoComprovante(l, o) {
   if (o.usado) p.push("esse comprovante já foi usado em outra compra");
   return p;
 }
-async function procurarNoAsaas(d2, gw, leitura) {
+async function procurarNoAsaas(d, gw, leitura) {
   const recebidos = await pixRecebidosAsaas(gw, diaBR(-1, leitura.data_hora), diaBR(1, leitura.data_hora)).catch(() => []);
   const candidatos = recebidos.filter((p) => !p.pixQrCodeId && Math.round(Number(p.value) * 100) === leitura.valor_centavos);
   if (!candidatos.length) return null;
-  const { data: usados } = await d2.db.from("pagamentos").select("gateway_id").eq("gateway", "asaas").in("gateway_id", candidatos.map((p) => p.id));
+  const { data: usados } = await d.db.from("pagamentos").select("gateway_id").eq("gateway", "asaas").in("gateway_id", candidatos.map((p) => p.id));
   const jaUsados = new Set((usados ?? []).map((u) => u.gateway_id));
   for (const p of candidatos.filter((x) => !jaUsados.has(x.id))) {
     const nome = await nomeClienteAsaas(gw, p.customer).catch(() => "");
@@ -1973,37 +1973,37 @@ async function procurarNoAsaas(d2, gw, leitura) {
   }
   return null;
 }
-async function registrarPago(d2, ctx, donoId, c, gateway2, gatewayId, valor) {
+async function registrarPago(d, ctx, donoId, c, gateway2, gatewayId, valor) {
   const campos = { ...c.campos };
   delete campos[MARCA_CHAVE];
-  await d2.db.from("contatos").update({ campos, robo_ativo: true, robo_retomar_em: null }).eq("id", c.id);
+  await d.db.from("contatos").update({ campos, robo_ativo: true, robo_retomar_em: null }).eq("id", c.id);
   Object.assign(c, { campos, robo_ativo: true });
   if (c.pix_ativo) {
-    const { data: pg } = await d2.db.from("pagamentos").select("id, valor_centavos").eq("id", c.pix_ativo.pagamento_id).maybeSingle();
+    const { data: pg } = await d.db.from("pagamentos").select("id, valor_centavos").eq("id", c.pix_ativo.pagamento_id).maybeSingle();
     if (pg && Math.abs(pg.valor_centavos - valor) <= 1) {
-      await d2.db.from("pagamentos").update({ gateway: gateway2, gateway_id: gatewayId }).eq("id", pg.id);
-      await d2.db.from("pagamentos").update({ status: "pago", pago_em: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", pg.id).eq("status", "pendente");
+      await d.db.from("pagamentos").update({ gateway: gateway2, gateway_id: gatewayId }).eq("id", pg.id);
+      await d.db.from("pagamentos").update({ status: "pago", pago_em: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", pg.id).eq("status", "pendente");
       await pixPago(ctx, c, pg.id);
       return;
     }
   }
   const funilId = c.funil_id;
   const funil = funilId ? await ctx.store.funil(funilId) : null;
-  const { data: produtos } = await d2.db.from("produtos").select("id, preco_centavos").eq("dono_id", donoId).eq("ativo", true);
+  const { data: produtos } = await d.db.from("produtos").select("id, preco_centavos").eq("dono_id", donoId).eq("ativo", true);
   const doPreco = (produtos ?? []).filter((p2) => Math.abs(p2.preco_centavos - valor) <= 1).map((p2) => p2.id);
   const blocoPix = funil?.grafo.nodes.find((n) => n.data.tipo === "pix" && doPreco.includes(String(n.data.config?.produtoId ?? "")));
   const produtoId = blocoPix ? String(blocoPix.data.config?.produtoId) : doPreco[0] ?? null;
-  const { data: novo } = await d2.db.from("pagamentos").insert({ dono_id: donoId, contato_id: c.id, produto_id: produtoId, tipo: "principal", valor_centavos: valor, taxa_centavos: 0, status: "pendente", gateway: gateway2, gateway_id: gatewayId, simulacao: false }).select("id").single();
+  const { data: novo } = await d.db.from("pagamentos").insert({ dono_id: donoId, contato_id: c.id, produto_id: produtoId, tipo: "principal", valor_centavos: valor, taxa_centavos: 0, status: "pendente", gateway: gateway2, gateway_id: gatewayId, simulacao: false }).select("id").single();
   if (!novo) return;
-  await d2.db.from("pagamentos").update({ status: "pago", pago_em: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", novo.id);
+  await d.db.from("pagamentos").update({ status: "pago", pago_em: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", novo.id);
   if (blocoPix && funil) {
     const pixAtivo = { bloco: blocoPix.id, pagamento_id: novo.id, funil_id: funil.id, tipo: "principal" };
-    await d2.db.from("contatos").update({ pix_ativo: pixAtivo }).eq("id", c.id);
+    await d.db.from("contatos").update({ pix_ativo: pixAtivo }).eq("id", c.id);
     c.pix_ativo = pixAtivo;
     await pixPago(ctx, c, novo.id);
     return;
   }
-  const { data: p } = produtoId ? await d2.db.from("produtos").select("nome, entrega_tipo, entrega_conteudo, mensagem_entrega").eq("id", produtoId).maybeSingle() : { data: null };
+  const { data: p } = produtoId ? await d.db.from("produtos").select("nome, entrega_tipo, entrega_conteudo, mensagem_entrega").eq("id", produtoId).maybeSingle() : { data: null };
   if (p?.entrega_conteudo) {
     await falar(ctx, c, preencher(p.mensagem_entrega || "Pagamento confirmado! 🙏 Aqui está o seu {produto} 👇", c, { produto: p.nome }));
     const s = p.entrega_tipo === "arquivo" ? { tipo: "arquivo", url: p.entrega_conteudo, nome: p.nome, esperaMs: 1500 } : { tipo: "texto", texto: p.entrega_conteudo, esperaMs: 1200 };
@@ -2028,8 +2028,8 @@ function spintax(t) {
   }
   return s;
 }
-function horaBrasilia2(d2) {
-  return new Date(d2.getTime() - 3 * 36e5).getUTCHours();
+function horaBrasilia2(d) {
+  return new Date(d.getTime() - 3 * 36e5).getUTCHours();
 }
 function proximaAbertura(agora, horaInicio) {
   const b = new Date(agora.getTime() - 3 * 36e5);
@@ -2041,8 +2041,8 @@ function inicioDoDiaBrasilia(agora) {
   const b = new Date(agora.getTime() - 3 * 36e5);
   return new Date(Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate(), 3));
 }
-function ehPedidoSair(texto2) {
-  return PALAVRAS_SAIR.has(normalizar(texto2).replace(/[^\p{L}\s]/gu, "").trim());
+function ehPedidoSair(texto) {
+  return PALAVRAS_SAIR.has(normalizar(texto).replace(/[^\p{L}\s]/gu, "").trim());
 }
 async function processarDisparos(db2, cfg) {
   const agora = /* @__PURE__ */ new Date();
@@ -2093,14 +2093,14 @@ async function processarDisparos(db2, cfg) {
     try {
       const envio = criarEnvioEvolution(db2, cfg);
       const rodape = cp.incluir_sair ? "\n\n_Se não quiser mais receber, responda SAIR._" : "";
-      const texto2 = (preencher(spintax(cp.mensagem ?? ""), c).trim() + rodape).trim();
+      const texto = (preencher(spintax(cp.mensagem ?? ""), c).trim() + rodape).trim();
       const saidas = [];
       if (cp.midia_url && (cp.midia_tipo === "imagem" || cp.midia_tipo === "video")) {
-        saidas.push({ tipo: cp.midia_tipo, url: cp.midia_url, legenda: texto2, esperaMs: 2500 });
+        saidas.push({ tipo: cp.midia_tipo, url: cp.midia_url, legenda: texto, esperaMs: 2500 });
       } else {
         if (cp.midia_url && cp.midia_tipo === "audio") saidas.push({ tipo: "audio", url: cp.midia_url, esperaMs: 3e3 });
         if (cp.midia_url && cp.midia_tipo === "arquivo") saidas.push({ tipo: "arquivo", url: cp.midia_url, nome: "arquivo", esperaMs: 2e3 });
-        if (texto2) saidas.push({ tipo: "texto", texto: texto2, esperaMs: 2500 });
+        if (texto) saidas.push({ tipo: "texto", texto, esperaMs: 2500 });
       }
       for (const s of saidas) {
         await envio.enviar(c, s);
@@ -2152,11 +2152,11 @@ async function sha(t) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
-function erroEleven(status, texto2) {
-  let msg = texto2;
+function erroEleven(status, texto) {
+  let msg = texto;
   try {
-    const j = JSON.parse(texto2);
-    msg = j?.detail?.message ?? j?.detail?.status ?? (typeof j?.detail === "string" ? j.detail : "") ?? texto2;
+    const j = JSON.parse(texto);
+    msg = j?.detail?.message ?? j?.detail?.status ?? (typeof j?.detail === "string" ? j.detail : "") ?? texto;
   } catch {
   }
   msg = String(msg || "sem detalhes").slice(0, 220);
@@ -2165,20 +2165,20 @@ function erroEleven(status, texto2) {
   if (/can_not_use_instant_voice_cloning|subscription|upgrade|plan/i.test(msg)) return new Error(`Seu plano da ElevenLabs não permite clonar voz: precisa do Starter ou maior (${msg})`);
   return new Error(`ElevenLabs recusou (${status}): ${msg}`);
 }
-async function audioComVoz(db2, donoId, texto2, cfg, forcarModelo) {
+async function audioComVoz(db2, donoId, texto, cfg, forcarModelo) {
   const c = cfg ?? await configVoz(db2, donoId);
   if (!c?.apikey || !c.voice_id) return null;
   const escolhido = forcarModelo ?? modeloValido(c.modelo);
   try {
-    return await gerar(db2, donoId, c, texto2, escolhido);
+    return await gerar(db2, donoId, c, texto, escolhido);
   } catch (e) {
     if (escolhido !== "natural" || forcarModelo || /chave de API|créditos|plano/i.test(e.message)) throw e;
-    return await gerar(db2, donoId, c, texto2, "qualidade");
+    return await gerar(db2, donoId, c, texto, "qualidade");
   }
 }
-async function gerar(db2, donoId, c, texto2, chave) {
+async function gerar(db2, donoId, c, texto, chave) {
   const modelo = MODELOS[chave];
-  const t = (chave === "natural" ? texto2.trim() : semEtiquetas(texto2)).slice(0, 2500);
+  const t = (chave === "natural" ? texto.trim() : semEtiquetas(texto)).slice(0, 2500);
   if (!semEtiquetas(t)) return null;
   const nome = `${await sha(`${c.voice_id}|${modelo}|${t}`)}.mp3`;
   const caminho = `${donoId}/${nome}`;
@@ -2251,22 +2251,22 @@ async function funilDoTeste(donoId, contatoId) {
   console.log(`[motor ${donoId.slice(0, 6)}] teste A/B: funil ${escolhido.slice(0, 8)}`);
   return escolhido;
 }
-async function funilPadraoDe(donoId, contato, texto2) {
+async function funilPadraoDe(donoId, contato, texto) {
   const store = criarStore(db, donoId);
   const [{ data: funis }, { data: ct }] = await Promise.all([
     db.from("funis").select("id, padrao, entrada").eq("dono_id", donoId).eq("ativo", true).order("padrao", { ascending: false }).order("atualizado_em", { ascending: false }),
     db.from("contatos").select("meta_ad_id").eq("id", contato.id).maybeSingle()
   ]);
-  const anuncio2 = ct?.meta_ad_id ?? null;
+  const anuncio = ct?.meta_ad_id ?? null;
   let campanha = null;
-  if (anuncio2) {
-    const { data: ad } = await db.from("meta_anuncios").select("campanha_id").eq("dono_id", donoId).eq("id", anuncio2).maybeSingle();
+  if (anuncio) {
+    const { data: ad } = await db.from("meta_anuncios").select("campanha_id").eq("dono_id", donoId).eq("id", anuncio).maybeSingle();
     campanha = ad?.campanha_id ?? null;
   }
   const lista = funis ?? [];
   const temRegra = lista.some((f) => f.entrada?.anuncios?.length || f.entrada?.campanhas?.length || f.entrada?.palavras?.trim());
   if (temRegra) {
-    const esc = escolherFunil(lista, { anuncio: anuncio2, campanha, texto: texto2 });
+    const esc = escolherFunil(lista, { anuncio, campanha, texto });
     if (esc && esc.motivo !== "padrão") {
       const f = await store.funil(esc.id);
       if (f) {
@@ -2296,7 +2296,7 @@ function ctxPara(donoId, simulacao, cfg) {
     envio: simulacao ? envioSimulado : criarEnvioEvolution(db, cfg),
     log: (m) => console.log(`[motor ${donoId.slice(0, 6)}] ${m}`),
     ia: (c, cfgBloco) => responderIA(db, donoId, c, cfgBloco),
-    voz: (_c, texto2) => audioComVoz(db, donoId, texto2)
+    voz: (_c, texto) => audioComVoz(db, donoId, texto)
   };
 }
 async function rotaIA(req) {
@@ -2542,9 +2542,9 @@ async function enviarManual(req) {
       if (legenda) saidas.push({ tipo: "texto", texto: legenda, esperaMs: 800 });
     } else saidas.push({ tipo, url, legenda, esperaMs: 1500 });
   } else {
-    const texto2 = String(corpo.texto ?? "").trim().slice(0, 4e3);
-    if (!texto2) return json({ erro: "mensagem vazia" }, 400);
-    saidas.push({ tipo: "texto", texto: texto2, esperaMs: 0 });
+    const texto = String(corpo.texto ?? "").trim().slice(0, 4e3);
+    if (!texto) return json({ erro: "mensagem vazia" }, 400);
+    saidas.push({ tipo: "texto", texto, esperaMs: 0 });
   }
   for (const sd of saidas) {
     try {
@@ -2602,28 +2602,15 @@ async function simular(req) {
     const { data: novo } = await db.from("contatos").insert({ dono_id: donoId, telefone, nome: null, simulacao: true, funil_id: funilId }).select(CAMPOS_CONTATO).single();
     linha = novo;
     await evento(ctx, linhaParaContato(linha), "novo_contato");
-    if (linha) {
-      const quem = primeiroNome(d.pushName ?? null) || `+${telefone}`;
-      const de = anuncio?.origem && typeof anuncio.origem.titulo === "string" ? ` · anúncio “${String(anuncio.origem.titulo).slice(0, 40)}”` : anuncio ? " · veio de anúncio" : "";
-      const trecho = texto.trim().slice(0, 90);
-      await db.from("avisos").insert({
-        dono_id: donoId,
-        tipo: "lead",
-        texto: `Novo lead: ${quem}${de}${trecho ? ` — “${trecho}”` : ""}`,
-        link: `/conversas?c=${linha.id}`,
-        push_titulo: "💬 Novo lead!",
-        push_corpo: `${quem} chamou no WhatsApp${de}${trecho ? `: “${trecho}”` : ""}`
-      }).then(({ error }) => error && console.error("aviso de lead", error.message));
-    }
   }
   const contato = linhaParaContato(linha);
   const inicio = new Date(Date.now() - 1e3).toISOString();
   const funil = await ctx.store.funil(funilId);
   if (acao === "mensagem") {
-    const texto2 = String(corpo.texto ?? "").slice(0, 2e3);
-    await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto2 });
+    const texto = String(corpo.texto ?? "").slice(0, 2e3);
+    await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto });
     await db.from("contatos").update({ ultima_msg_em: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", contato.id);
-    await receberMensagem(ctx, contato, async () => funil, texto2);
+    await receberMensagem(ctx, contato, async () => funil, texto);
   } else if (acao === "pagar") {
     if (contato.pix_ativo) {
       await db.from("pagamentos").update({ status: "pago", pago_em: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", contato.pix_ativo.pagamento_id);
@@ -2659,11 +2646,11 @@ function textoDaMensagem(m) {
   if (!m) return "";
   return m.conversation ?? m.extendedTextMessage?.text ?? m.imageMessage?.caption ?? m.videoMessage?.caption ?? m.buttonsResponseMessage?.selectedDisplayText ?? m.listResponseMessage?.title ?? (m.audioMessage ? "[áudio]" : m.imageMessage ? "[imagem]" : m.stickerMessage ? "[figurinha]" : m.documentMessage ? "[arquivo]" : "");
 }
-function anuncioDaMensagem(d2) {
-  const m = d2?.message ?? {};
-  const ctx = m.extendedTextMessage?.contextInfo ?? m.imageMessage?.contextInfo ?? m.videoMessage?.contextInfo ?? m.contextInfo ?? d2?.contextInfo ?? null;
-  const ad = ctx?.externalAdReply ?? d2?.contextInfo?.externalAdReply ?? null;
-  const ref = d2?.adReferral ?? d2?.referral ?? null;
+function anuncioDaMensagem(d) {
+  const m = d?.message ?? {};
+  const ctx = m.extendedTextMessage?.contextInfo ?? m.imageMessage?.contextInfo ?? m.videoMessage?.contextInfo ?? m.contextInfo ?? d?.contextInfo ?? null;
+  const ad = ctx?.externalAdReply ?? d?.contextInfo?.externalAdReply ?? null;
+  const ref = d?.adReferral ?? d?.referral ?? null;
   const id = ad?.sourceId ?? ref?.sourceId ?? ref?.source_id;
   if (!id) return null;
   if (ad?.sourceType && String(ad.sourceType).toLowerCase() !== "ad") return null;
@@ -2695,52 +2682,65 @@ async function evolution(req, cfg) {
     return json({ ok: true });
   }
   if (tipo !== "messages.upsert") return json({ ok: true });
-  const d2 = corpo.data ?? {};
-  const jid = d2.key?.remoteJid ?? "";
+  const d = corpo.data ?? {};
+  const jid = d.key?.remoteJid ?? "";
   if (!jid.endsWith("@s.whatsapp.net")) return json({ ok: true });
   const telefone = jid.split("@")[0];
-  const texto2 = textoDaMensagem(d2.message);
+  const texto = textoDaMensagem(d.message);
   const donoId = numero.dono_id;
   let { data: linha } = await db.from("contatos").select(CAMPOS_CONTATO).eq("dono_id", donoId).eq("telefone", telefone).maybeSingle();
-  if (d2.key?.fromMe) {
-    if (linha && pareceChavePix(d2.message, texto2)) {
+  if (d.key?.fromMe) {
+    if (linha && pareceChavePix(d.message, texto)) {
       const campos = { ...linha.campos ?? {}, [MARCA_CHAVE]: (/* @__PURE__ */ new Date()).toISOString() };
       await db.from("contatos").update({ campos }).eq("id", linha.id);
       linha.campos = campos;
       await db.from("contatos").update({ robo_ativo: false, robo_retomar_em: new Date(Date.now() + RETOMAR_MS).toISOString() }).eq("id", linha.id).or("robo_ativo.eq.true,robo_retomar_em.not.is.null");
     }
-    if (linha && texto2.trim()) {
+    if (linha && texto.trim()) {
       const { data: ult } = await db.from("mensagens").select("conteudo").eq("contato_id", linha.id).in("autor", ["robo", "humano"]).gte("criado_em", new Date(Date.now() - 12e4).toISOString());
-      const foiRobo = (ult ?? []).some((m) => (m.conteudo ?? "").trim() === texto2.trim());
+      const foiRobo = (ult ?? []).some((m) => (m.conteudo ?? "").trim() === texto.trim());
       if (!foiRobo) {
-        await db.from("mensagens").insert({ dono_id: donoId, contato_id: linha.id, autor: "humano", tipo: "texto", conteudo: texto2, wa_id: d2.key?.id });
+        await db.from("mensagens").insert({ dono_id: donoId, contato_id: linha.id, autor: "humano", tipo: "texto", conteudo: texto, wa_id: d.key?.id });
         await db.from("contatos").update({ robo_ativo: false, robo_retomar_em: new Date(Date.now() + RETOMAR_MS).toISOString() }).eq("id", linha.id).or("robo_ativo.eq.true,robo_retomar_em.not.is.null");
       }
     }
     return json({ ok: true });
   }
   const ctx = ctxPara(donoId, false, cfg);
-  const anuncio2 = anuncioDaMensagem(d2);
-  if (linha && anuncio2 && linha.meta_ad_id !== anuncio2.id) {
-    await db.from("contatos").update({ meta_ad_id: anuncio2.id, ctwa_clid: anuncio2.ctwa, origem: anuncio2.origem }).eq("id", linha.id);
+  const anuncio = anuncioDaMensagem(d);
+  if (linha && anuncio && linha.meta_ad_id !== anuncio.id) {
+    await db.from("contatos").update({ meta_ad_id: anuncio.id, ctwa_clid: anuncio.ctwa, origem: anuncio.origem }).eq("id", linha.id);
   }
   if (!linha) {
-    const { data: novo } = await db.from("contatos").insert({ dono_id: donoId, telefone, nome: d2.pushName ?? null, numero_id: numero.id, ...anuncio2 ? { meta_ad_id: anuncio2.id, ctwa_clid: anuncio2.ctwa, origem: anuncio2.origem } : {} }).select(CAMPOS_CONTATO).single();
+    const { data: novo } = await db.from("contatos").insert({ dono_id: donoId, telefone, nome: d.pushName ?? null, numero_id: numero.id, ...anuncio ? { meta_ad_id: anuncio.id, ctwa_clid: anuncio.ctwa, origem: anuncio.origem } : {} }).select(CAMPOS_CONTATO).single();
     linha = novo;
     await evento(ctx, linhaParaContato(linha), "novo_contato");
+    if (linha) {
+      const quem = primeiroNome(d.pushName ?? null) || `+${telefone}`;
+      const de = anuncio?.origem && typeof anuncio.origem.titulo === "string" ? ` · anúncio “${String(anuncio.origem.titulo).slice(0, 40)}”` : anuncio ? " · veio de anúncio" : "";
+      const trecho = texto.trim().slice(0, 90);
+      await db.from("avisos").insert({
+        dono_id: donoId,
+        tipo: "lead",
+        texto: `Novo lead: ${quem}${de}${trecho ? ` — “${trecho}”` : ""}`,
+        link: `/conversas?c=${linha.id}`,
+        push_titulo: "💬 Novo lead!",
+        push_corpo: `${quem} chamou no WhatsApp${de}${trecho ? `: “${trecho}”` : ""}`
+      }).then(({ error }) => error && console.error("aviso de lead", error.message));
+    }
   }
   const contato = linhaParaContato(linha);
-  await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto2, wa_id: d2.key?.id });
-  const ehMidia = Boolean(d2.message?.imageMessage || d2.message?.documentMessage || d2.message?.documentWithCaptionMessage);
-  if (ehMidia && chaveEnviada(contato) && d2.key?.id) {
-    await db.from("agendamentos").insert({ dono_id: donoId, contato_id: contato.id, tipo: "comprovante", executar_em: (/* @__PURE__ */ new Date()).toISOString(), dados: { wa_id: d2.key.id, tentativa: 0 } });
+  await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto, wa_id: d.key?.id });
+  const ehMidia = Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage);
+  if (ehMidia && chaveEnviada(contato) && d.key?.id) {
+    await db.from("agendamentos").insert({ dono_id: donoId, contato_id: contato.id, tipo: "comprovante", executar_em: (/* @__PURE__ */ new Date()).toISOString(), dados: { wa_id: d.key.id, tentativa: 0 } });
     await db.from("contatos").update({ ultima_msg_em: (/* @__PURE__ */ new Date()).toISOString(), numero_id: numero.id }).eq("id", contato.id);
     return json({ ok: true, comprovante: true });
   }
   await db.from("contatos").update({ ultima_msg_em: (/* @__PURE__ */ new Date()).toISOString(), numero_id: numero.id }).eq("id", contato.id);
   const tresDias = new Date(Date.now() - 3 * 864e5).toISOString();
   await db.from("campanha_envios").update({ respondeu_em: (/* @__PURE__ */ new Date()).toISOString() }).eq("contato_id", contato.id).eq("status", "enviado").is("respondeu_em", null).gte("enviado_em", tresDias);
-  if (ehPedidoSair(texto2)) {
+  if (ehPedidoSair(texto)) {
     const { count } = await db.from("campanha_envios").select("id", { count: "exact", head: true }).eq("contato_id", contato.id).eq("status", "enviado").gte("enviado_em", new Date(Date.now() - 7 * 864e5).toISOString());
     if (count) {
       if (!contato.etiquetas.includes(ETIQUETA_SAIR)) await db.from("contatos").update({ etiquetas: [...contato.etiquetas, ETIQUETA_SAIR] }).eq("id", contato.id);
@@ -2755,13 +2755,13 @@ async function evolution(req, cfg) {
     }
   }
   if (!await travar(contato.id)) {
-    await ctx.store.agendar(contato, "reprocessar", new Date(Date.now() + 3e3), { texto: texto2 });
+    await ctx.store.agendar(contato, "reprocessar", new Date(Date.now() + 3e3), { texto });
     return json({ ok: true, enfileirado: true });
   }
   const processar = (async () => {
     try {
       const atual = await carregarContato(contato.id);
-      await receberMensagem(ctx, atual, () => funilPadraoDe(donoId, atual, texto2), texto2);
+      await receberMensagem(ctx, atual, () => funilPadraoDe(donoId, atual, texto), texto);
     } catch (e) {
       console.error("erro ao processar mensagem", e);
     } finally {
