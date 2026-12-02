@@ -357,6 +357,8 @@ async function executarBloco(ctx, c, funil, n, ultimaMensagem) {
             tipoChave: tipoDaChave(chaveWpp),
             nome: String(cfg.nomeRecebedor || cobrado.nome).slice(0, 25),
             rodape: "Depois de pagar, me manda o comprovante aqui 🙏",
+            valorCentavos: cobrado.preco_centavos,
+            // API oficial: vira um Pix copia e cola com valor e o botão "Copiar código Pix"
             esperaMs: 800
           });
           if (cfg.chaveEmTexto !== false) await enviar(ctx, c, { tipo: "texto", texto: `Se o botão não aparecer aí, a chave Pix (${NOME_TIPO_CHAVE[tipoDaChave(chaveWpp)]}) é:`, esperaMs: 1500 });
@@ -1312,6 +1314,25 @@ function dadosDoPix(codigo) {
   const tipoChave = chave.includes("@") ? "EMAIL" : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chave) ? "EVP" : chave.startsWith("+") ? "PHONE" : d.length === 14 ? "CNPJ" : d.length === 11 ? "CPF" : "EVP";
   return { chave, tipoChave, nome: nome.slice(0, 60), centavos };
 }
+function limparEmv(s, max) {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 .\-]/g, "").trim().slice(0, max) || "XCLOZR";
+}
+function crc16(s) {
+  let crc = 65535;
+  for (const b of new TextEncoder().encode(s)) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 32768 ? (crc << 1 ^ 4129) & 65535 : crc << 1 & 65535;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+var campo = (id, v) => `${id}${String(v.length).padStart(2, "0")}${v}`;
+function pixCopiaCola(chave, nome, centavos, cidade = "BRASIL") {
+  const k = chave.trim();
+  const dig = k.replace(/\D/g, "");
+  const chaveFmt = k.includes("@") ? k.toLowerCase() : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k) ? k.toLowerCase() : k.startsWith("+") || dig.length >= 12 && dig.startsWith("55") ? `+${dig}` : dig;
+  const corpo = campo("00", "01") + campo("26", campo("00", "br.gov.bcb.pix") + campo("01", chaveFmt)) + campo("52", "0000") + campo("53", "986") + campo("54", (centavos / 100).toFixed(2)) + campo("58", "BR") + campo("59", limparEmv(nome, 25)) + campo("60", limparEmv(cidade, 15)) + campo("62", campo("05", "***")) + "6304";
+  return corpo + crc16(corpo);
+}
 async function referencia(codigo) {
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codigo)));
   return "xc" + [...h.slice(0, 15)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -1357,6 +1378,15 @@ async function enviarOficial(cred, c, s) {
       const r2 = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, s, p));
       if (r2.ok) return String(r2.dados?.messages?.[0]?.id ?? "");
       console.error(`[oficial] botão Pix recusado, mandando em texto: ${erroMeta(r2).message}`);
+    }
+  }
+  if (s.tipo === "botao_pix" && s.valorCentavos && s.valorCentavos > 0) {
+    const codigo = pixCopiaCola(s.chave, s.nome, s.valorCentavos);
+    const p = dadosDoPix(codigo);
+    if (p) {
+      const r2 = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, { titulo: s.titulo, texto: s.texto, codigo, rodape: s.rodape }, p));
+      if (r2.ok) return String(r2.dados?.messages?.[0]?.id ?? "");
+      console.error(`[oficial] botão Pix (chave) recusado, mandando em texto: ${erroMeta(r2).message}`);
     }
   }
   let corpo;

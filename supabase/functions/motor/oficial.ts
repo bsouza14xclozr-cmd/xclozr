@@ -123,6 +123,48 @@ export function dadosDoPix(codigo: string): DadosPix | null {
   return { chave, tipoChave, nome: nome.slice(0, 60), centavos };
 }
 
+/** Tira acentos e caracteres que o padrão do Pix não aceita no nome/cidade. */
+function limparEmv(s: string, max: number) {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 .\-]/g, "").trim().slice(0, max) || "XCLOZR";
+}
+
+function crc16(s: string) {
+  let crc = 0xffff;
+  for (const b of new TextEncoder().encode(s)) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+
+const campo = (id: string, v: string) => `${id}${String(v.length).padStart(2, "0")}${v}`;
+
+/** Monta um Pix copia e cola (BR Code estático) com a chave e o valor, igual ao que o app do banco gera. */
+export function pixCopiaCola(chave: string, nome: string, centavos: number, cidade = "BRASIL") {
+  const k = chave.trim();
+  // telefone no Pix vai com +55; CPF/CNPJ só números
+  const dig = k.replace(/\D/g, "");
+  const chaveFmt = k.includes("@")
+    ? k.toLowerCase()
+    : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k)
+      ? k.toLowerCase()
+      : k.startsWith("+") || (dig.length >= 12 && dig.startsWith("55"))
+        ? `+${dig}`
+        : dig;
+  const corpo =
+    campo("00", "01") +
+    campo("26", campo("00", "br.gov.bcb.pix") + campo("01", chaveFmt)) +
+    campo("52", "0000") +
+    campo("53", "986") +
+    campo("54", (centavos / 100).toFixed(2)) +
+    campo("58", "BR") +
+    campo("59", limparEmv(nome, 25)) +
+    campo("60", limparEmv(cidade, 15)) +
+    campo("62", campo("05", "***")) +
+    "6304";
+  return corpo + crc16(corpo);
+}
+
 async function referencia(codigo: string) {
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codigo)));
   return "xc" + [...h.slice(0, 15)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -173,6 +215,16 @@ export async function enviarOficial(cred: CredOficial, c: Contato, s: Saida) {
       const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, s, p));
       if (r.ok) return String(r.dados?.messages?.[0]?.id ?? "");
       console.error(`[oficial] botão Pix recusado, mandando em texto: ${erroMeta(r).message}`);
+    }
+  }
+  if (s.tipo === "botao_pix" && s.valorCentavos && s.valorCentavos > 0) {
+    // chave Pix própria (ex.: e-mail): monta o copia e cola com o valor e manda com o botão "Copiar código Pix"
+    const codigo = pixCopiaCola(s.chave, s.nome, s.valorCentavos);
+    const p = dadosDoPix(codigo);
+    if (p) {
+      const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, { titulo: s.titulo, texto: s.texto, codigo, rodape: s.rodape }, p));
+      if (r.ok) return String(r.dados?.messages?.[0]?.id ?? "");
+      console.error(`[oficial] botão Pix (chave) recusado, mandando em texto: ${erroMeta(r).message}`);
     }
   }
   let corpo: Record<string, unknown>;

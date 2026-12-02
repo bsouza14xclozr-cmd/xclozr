@@ -66,7 +66,7 @@ export type Saida =
   | { tipo: "arquivo"; url: string; nome: string; esperaMs: number }
   /** mensagem com botão nativo "Copiar código" (Evolution sendButtons) */
   | { tipo: "botao_copiar"; titulo: string; texto: string; codigo: string; rotulo: string; rodape?: string; esperaMs: number }
-  | { tipo: "botao_pix"; titulo: string; texto: string; chave: string; tipoChave: TipoChave; nome: string; rodape?: string; esperaMs: number };
+  | { tipo: "botao_pix"; titulo: string; texto: string; chave: string; tipoChave: TipoChave; nome: string; rodape?: string; valorCentavos?: number; esperaMs: number };
 
 export type PatchContato = Partial<Omit<Contato, "id" | "dono_id" | "telefone" | "simulacao">>;
 
@@ -546,6 +546,7 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
             tipoChave: tipoDaChave(chaveWpp),
             nome: String(cfg.nomeRecebedor || cobrado.nome).slice(0, 25),
             rodape: "Depois de pagar, me manda o comprovante aqui 🙏",
+            valorCentavos: cobrado.preco_centavos, // API oficial: vira um Pix copia e cola com valor e o botão "Copiar código Pix"
             esperaMs: 800,
           });
           // o WhatsApp não mostra o botão em todo celular (e não avisa quando some): a chave vai escrita também
