@@ -260,7 +260,7 @@ function CartaoOficial({ onConectado }: { onConectado: () => void }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 className="text-base font-semibold">API oficial do WhatsApp (Meta)</h2>
-          <p className="text-sm text-suave">Sem QR code e sem risco de banimento por API não oficial. Conversas que vêm de anúncio ficam grátis por 72 h.</p>
+          <p className="text-sm text-suave">Sem QR code e sem risco de banimento por API não oficial. Conversas que vêm de anúncio ficam grátis por até 7 dias (se o robô responder em até 24 h).</p>
         </div>
         {!aberto && (
           <button type="button" onClick={() => void abrir()} className={btnSec}>
@@ -320,7 +320,7 @@ function CartaoOficial({ onConectado }: { onConectado: () => void }) {
             </div>
           </form>
           <p className="text-xs text-suave">
-            Na API oficial, mensagem livre só vai até <b className="text-texto">24 h depois da última mensagem do cliente</b> (72 h quando ele veio de anúncio). Lembretes depois disso e disparos para contatos antigos precisam de modelo aprovado pela Meta.
+            Na API oficial, mensagem livre só vai até <b className="text-texto">24 h depois da última mensagem do cliente</b> (até 7 dias quando ele veio de anúncio). Lembretes depois disso e disparos para contatos antigos precisam de modelo aprovado pela Meta.
           </p>
         </div>
       )}
