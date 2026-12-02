@@ -1722,6 +1722,10 @@ async function rotasNumeros(db2, donoId, corpo) {
   if (acao === "status") {
     const { data: oficiais } = await db2.from("whatsapp_oficial").select("phone_number_id, waba_id, token").eq("dono_id", donoId);
     for (const o of oficiais ?? []) {
+      const perm = await graph(o.token, "GET", `/me?fields=id,name,permissions`).catch((e) => ({ dados: String(e) }));
+      console.log(`[oficial] token: ${JSON.stringify(perm.dados).slice(0, 600)}`);
+      const contas = await graph(o.token, "GET", `/me/assigned_whatsapp_business_accounts?fields=id,name`).catch((e) => ({ dados: String(e) }));
+      console.log(`[oficial] contas: ${JSON.stringify(contas.dados).slice(0, 400)}`);
       if (o.waba_id) {
         const sub = await graph(o.token, "POST", `/${o.waba_id}/subscribed_apps`).catch((e) => ({ dados: String(e) }));
         console.log(`[oficial] inscrever ${o.waba_id}: ${JSON.stringify(sub.dados).slice(0, 300)}`);
