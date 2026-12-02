@@ -32,7 +32,7 @@ export type ItemMensagem =
   | { tipo: "imagem"; url: string; legenda: string }
   | { tipo: "video"; url: string; legenda: string }
   | { tipo: "audio"; url: string }
-  | { tipo: "voz"; texto: string }
+  | { tipo: "voz"; texto: string; /** áudio gravado usado se a voz falhar */ urlReserva?: string }
   | { tipo: "arquivo"; url: string; nome: string }
   | { tipo: "espera"; segundos: number; digitando: boolean };
 

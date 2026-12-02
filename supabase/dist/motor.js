@@ -203,6 +203,7 @@ async function executarBloco(ctx, c, funil, n, ultimaMensagem) {
             } catch (e) {
               ctx.log?.(`voz clonada falhou: ${e.message}`);
             }
+            if (!url && typeof item.urlReserva === "string" && item.urlReserva) url = item.urlReserva;
             if (url) await enviar(ctx, c, { tipo: "audio", url, esperaMs: espera });
             else {
               const escrito = t.replace(/\[[^\]\n]{1,40}\]\s*/g, "").replace(/[ \t]{2,}/g, " ").trim();

@@ -266,8 +266,11 @@ function ItensMensagem({ id, valor, onChange }: { id: string; valor: ItemMensage
                 onChange={(e) => set(i, { ...item, texto: e.target.value })}
               />
               <span className="text-[11px] text-suave">
-                O robô fala este texto com a sua voz clonada (menu Agente de IA → Minha voz) e manda como áudio. Com {"{nome}"} cada cliente recebe um áudio com o nome dele. Se a voz não estiver pronta, vai como texto. No modelo v4 dá pra pôr emoção entre colchetes: [warmly], [excited], [laughs softly], [sighs].
+                O robô fala este texto com a sua voz clonada (menu Agente de IA → Minha voz) e manda como áudio. Com {"{nome}"} cada cliente recebe um áudio com o nome dele. No modelo v4 dá pra pôr emoção entre colchetes: [warmly], [excited], [laughs softly], [sighs].
               </span>
+              <span className="text-[12px] font-medium text-texto">Áudio reserva (opcional)</span>
+              <CampoMidia tipo="audio" url={item.urlReserva ?? ""} onChange={(url) => set(i, { ...item, urlReserva: url || undefined })} />
+              <span className="text-[11px] text-suave">Se a voz falhar (sem créditos, fora do ar), o robô manda este áudio gravado. Sem reserva, manda o texto escrito.</span>
             </>
           )}
           {item.tipo === "arquivo" && (

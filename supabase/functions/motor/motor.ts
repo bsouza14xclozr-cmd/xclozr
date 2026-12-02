@@ -372,6 +372,8 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
             } catch (e) {
               ctx.log?.(`voz clonada falhou: ${(e as Error).message}`);
             }
+            // sem voz (créditos, erro): usa o áudio gravado de reserva, se o bloco tiver
+            if (!url && typeof item.urlReserva === "string" && item.urlReserva) url = item.urlReserva;
             if (url) await enviar(ctx, c, { tipo: "audio", url, esperaMs: espera });
             else {
               // sem áudio: manda escrito, sem as etiquetas de emoção ([risos]…)
