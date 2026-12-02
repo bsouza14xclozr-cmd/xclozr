@@ -194,7 +194,9 @@ export async function rotasNumeros(db: SupabaseClient, donoId: string, corpo: an
         return { status: 200, dados: { conectado: true, qr: null } };
       }
       // estado: confere o token e a qualidade na Meta
-      const info = cred ? await graph(cred.token, "GET", `/${cred.phone_number_id}?fields=display_phone_number,quality_rating`) : null;
+      const info = cred ? await graph(cred.token, "GET", `/${cred.phone_number_id}?fields=display_phone_number,quality_rating,status,platform_type,code_verification_status,name_status,account_mode`) : null;
+      // diagnóstico: aparece nos logs da função (status do registro do número na Meta)
+      console.log(`[oficial] estado ${cred?.phone_number_id}: ${JSON.stringify(info?.dados ?? null).slice(0, 400)}`);
       const status = info?.ok ? (n.status === "desconectado" ? "desconectado" : "conectado") : "desconectado";
       await db.from("numeros").update({ status, qualidade: info?.dados?.quality_rating ?? null }).eq("id", n.id);
       return { status: 200, dados: { status, qualidade: info?.dados?.quality_rating ?? null, erro: info && !info.ok ? info.dados?.error?.message ?? null : null } };
