@@ -908,10 +908,10 @@ async function criarCobrancaLivePix(db2, cfg, donoId, p) {
   if (!ref || !link) throw new Error("a LivePix não devolveu o link de pagamento");
   return { referencia: ref, link };
 }
-async function cobrancaLivePixPaga(db2, cfg, donoId, referencia, valorCentavos) {
-  const r = await livePix(db2, donoId, cfg, "GET", `/v2/payments?reference=${encodeURIComponent(referencia)}&limit=10`);
+async function cobrancaLivePixPaga(db2, cfg, donoId, referencia2, valorCentavos) {
+  const r = await livePix(db2, donoId, cfg, "GET", `/v2/payments?reference=${encodeURIComponent(referencia2)}&limit=10`);
   const lista = Array.isArray(r.data) ? r.data : r.data ? [r.data] : [];
-  return lista.some((x) => x.reference === referencia && (x.currency ?? "BRL") === "BRL" && Number(x.amount ?? 0) >= valorCentavos);
+  return lista.some((x) => x.reference === referencia2 && (x.currency ?? "BRL") === "BRL" && Number(x.amount ?? 0) >= valorCentavos);
 }
 async function pagamentoLivePix(db2, cfg, donoId, id) {
   const r = await livePix(db2, donoId, cfg, "GET", `/v2/payments/${encodeURIComponent(id)}`);
@@ -1279,9 +1279,86 @@ async function digitando(db2, cred, contatoId) {
     typing_indicator: { type: "text" }
   }).catch(() => null);
 }
+function lerEmv(s) {
+  const out = {};
+  let i = 0;
+  while (i + 4 <= s.length) {
+    const id = s.slice(i, i + 2);
+    const n = Number(s.slice(i + 2, i + 4));
+    if (!/^\d{2}$/.test(id) || !Number.isFinite(n)) break;
+    out[id] = s.slice(i + 4, i + 4 + n);
+    i += 4 + n;
+  }
+  return out;
+}
+function dadosDoPix(codigo) {
+  const c = (codigo ?? "").trim();
+  if (!c.startsWith("000201")) return null;
+  const raiz = lerEmv(c);
+  let chave = "";
+  for (let id = 26; id <= 51; id++) {
+    const sub = raiz[String(id)];
+    if (!sub) continue;
+    const conta = lerEmv(sub);
+    if ((conta["00"] ?? "").toLowerCase() === "br.gov.bcb.pix" && conta["01"]) {
+      chave = conta["01"];
+      break;
+    }
+  }
+  const centavos = Math.round(Number(raiz["54"] ?? "0") * 100);
+  const nome = (raiz["59"] ?? "").trim();
+  if (!chave || !(centavos > 0) || !nome) return null;
+  const d = chave.replace(/\D/g, "");
+  const tipoChave = chave.includes("@") ? "EMAIL" : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chave) ? "EVP" : chave.startsWith("+") ? "PHONE" : d.length === 14 ? "CNPJ" : d.length === 11 ? "CPF" : "EVP";
+  return { chave, tipoChave, nome: nome.slice(0, 60), centavos };
+}
+async function referencia(codigo) {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codigo)));
+  return "xc" + [...h.slice(0, 15)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function corpoPedidoPix(para, s, p) {
+  const valor = { value: p.centavos, offset: 100 };
+  return {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: para,
+    type: "interactive",
+    interactive: {
+      type: "order_details",
+      body: { text: [s.titulo, s.texto].filter(Boolean).join("\n").slice(0, 1024) || "Seu Pix" },
+      ...s.rodape ? { footer: { text: s.rodape.slice(0, 60) } } : {},
+      action: {
+        name: "review_and_pay",
+        parameters: {
+          reference_id: await referencia(s.codigo),
+          type: "digital-goods",
+          payment_type: "br",
+          payment_settings: [
+            { type: "pix_dynamic_code", pix_dynamic_code: { code: s.codigo, merchant_name: p.nome, key: p.chave, key_type: p.tipoChave } }
+          ],
+          currency: "BRL",
+          total_amount: valor,
+          order: {
+            status: "pending",
+            items: [{ retailer_id: "produto", name: (s.texto || "Produto").slice(0, 60), amount: valor, quantity: 1 }],
+            subtotal: valor
+          }
+        }
+      }
+    }
+  };
+}
 async function enviarOficial(cred, c, s) {
   const para = c.telefone.replace(/\D/g, "");
   const base2 = { messaging_product: "whatsapp", recipient_type: "individual", to: para };
+  if (s.tipo === "botao_copiar") {
+    const p = dadosDoPix(s.codigo);
+    if (p) {
+      const r2 = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, s, p));
+      if (r2.ok) return String(r2.dados?.messages?.[0]?.id ?? "");
+      console.error(`[oficial] botão Pix recusado, mandando em texto: ${erroMeta(r2).message}`);
+    }
+  }
   let corpo;
   if (s.tipo === "texto") corpo = { ...base2, type: "text", text: { body: s.texto, preview_url: /https?:\/\//.test(s.texto) } };
   else if (s.tipo === "botao_copiar")

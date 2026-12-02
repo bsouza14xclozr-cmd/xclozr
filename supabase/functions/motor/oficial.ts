@@ -69,10 +69,112 @@ export async function digitando(db: SupabaseClient, cred: CredOficial, contatoId
   }).catch(() => null);
 }
 
+/* ------------------------------------------------------------------ */
+/* Pix com botão "Copiar código Pix" (mensagem order_details da Meta)   */
+/* ------------------------------------------------------------------ */
+
+/** Lê os campos TLV de um código Pix (BR Code / EMV): "00 02 01" → { "00": "01" }. */
+export function lerEmv(s: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  let i = 0;
+  while (i + 4 <= s.length) {
+    const id = s.slice(i, i + 2);
+    const n = Number(s.slice(i + 2, i + 4));
+    if (!/^\d{2}$/.test(id) || !Number.isFinite(n)) break;
+    out[id] = s.slice(i + 4, i + 4 + n);
+    i += 4 + n;
+  }
+  return out;
+}
+
+export type DadosPix = { chave: string; tipoChave: "CPF" | "CNPJ" | "EMAIL" | "PHONE" | "EVP"; nome: string; centavos: number };
+
+/** Tira do copia e cola a chave, o tipo da chave, o recebedor e o valor (o que a Meta exige para mostrar o botão). */
+export function dadosDoPix(codigo: string): DadosPix | null {
+  const c = (codigo ?? "").trim();
+  if (!c.startsWith("000201")) return null;
+  const raiz = lerEmv(c);
+  // a conta Pix fica num dos campos 26 a 51 com o identificador br.gov.bcb.pix
+  let chave = "";
+  for (let id = 26; id <= 51; id++) {
+    const sub = raiz[String(id)];
+    if (!sub) continue;
+    const conta = lerEmv(sub);
+    if ((conta["00"] ?? "").toLowerCase() === "br.gov.bcb.pix" && conta["01"]) {
+      chave = conta["01"];
+      break;
+    }
+  }
+  const centavos = Math.round(Number(raiz["54"] ?? "0") * 100);
+  const nome = (raiz["59"] ?? "").trim();
+  if (!chave || !(centavos > 0) || !nome) return null;
+  const d = chave.replace(/\D/g, "");
+  const tipoChave: DadosPix["tipoChave"] = chave.includes("@")
+    ? "EMAIL"
+    : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chave)
+      ? "EVP"
+      : chave.startsWith("+")
+        ? "PHONE"
+        : d.length === 14
+          ? "CNPJ"
+          : d.length === 11
+            ? "CPF"
+            : "EVP";
+  return { chave, tipoChave, nome: nome.slice(0, 60), centavos };
+}
+
+async function referencia(codigo: string) {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codigo)));
+  return "xc" + [...h.slice(0, 15)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Monta a mensagem de pedido com Pix (botão nativo "Copiar código Pix"). */
+export async function corpoPedidoPix(para: string, s: { titulo: string; texto: string; codigo: string; rodape?: string }, p: DadosPix) {
+  const valor = { value: p.centavos, offset: 100 };
+  return {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: para,
+    type: "interactive",
+    interactive: {
+      type: "order_details",
+      body: { text: [s.titulo, s.texto].filter(Boolean).join("\n").slice(0, 1024) || "Seu Pix" },
+      ...(s.rodape ? { footer: { text: s.rodape.slice(0, 60) } } : {}),
+      action: {
+        name: "review_and_pay",
+        parameters: {
+          reference_id: await referencia(s.codigo),
+          type: "digital-goods",
+          payment_type: "br",
+          payment_settings: [
+            { type: "pix_dynamic_code", pix_dynamic_code: { code: s.codigo, merchant_name: p.nome, key: p.chave, key_type: p.tipoChave } },
+          ],
+          currency: "BRL",
+          total_amount: valor,
+          order: {
+            status: "pending",
+            items: [{ retailer_id: "produto", name: (s.texto || "Produto").slice(0, 60), amount: valor, quantity: 1 }],
+            subtotal: valor,
+          },
+        },
+      },
+    },
+  };
+}
+
 /** Converte uma saída do motor para o formato da Cloud API e envia. */
 export async function enviarOficial(cred: CredOficial, c: Contato, s: Saida) {
   const para = c.telefone.replace(/\D/g, "");
   const base = { messaging_product: "whatsapp", recipient_type: "individual", to: para };
+  if (s.tipo === "botao_copiar") {
+    // Pix copia e cola: tenta a mensagem de pedido com o botão "Copiar código Pix"; se a Meta recusar, cai no texto abaixo
+    const p = dadosDoPix(s.codigo);
+    if (p) {
+      const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, s, p));
+      if (r.ok) return String(r.dados?.messages?.[0]?.id ?? "");
+      console.error(`[oficial] botão Pix recusado, mandando em texto: ${erroMeta(r).message}`);
+    }
+  }
   let corpo: Record<string, unknown>;
   if (s.tipo === "texto") corpo = { ...base, type: "text", text: { body: s.texto, preview_url: /https?:\/\//.test(s.texto) } };
   else if (s.tipo === "botao_copiar")
