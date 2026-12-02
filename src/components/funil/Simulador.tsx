@@ -35,6 +35,35 @@ function quando(iso: string) {
   return `${Math.round(s / 86400)} d`;
 }
 
+/** Mesmo ritmo do WhatsApp de verdade (motor/envio.ts → tempoHumano): ~18 letras por segundo, áudio do tamanho dele. */
+const duracoesAudio = new Map<string, number>();
+function duracaoAudio(url: string): Promise<number> {
+  if (duracoesAudio.has(url)) return Promise.resolve(duracoesAudio.get(url)!);
+  return new Promise((ok) => {
+    const a = new Audio();
+    const fim = (seg: number) => {
+      duracoesAudio.set(url, seg);
+      ok(seg);
+    };
+    a.preload = "metadata";
+    a.onloadedmetadata = () => fim(Number.isFinite(a.duration) ? a.duration : 6);
+    a.onerror = () => fim(6);
+    setTimeout(() => fim(6), 4000);
+    a.src = url;
+  });
+}
+async function tempoReal(m: Msg) {
+  if (m.tipo === "texto") return Math.min(22_000, 1800 + (m.conteudo ?? "").length * 55);
+  if (m.tipo === "audio" && m.midia_url) return Math.min(30_000, Math.max(3000, (await duracaoAudio(m.midia_url)) * 1000 + 800));
+  if (m.tipo === "arquivo") return 3500;
+  return 2500 + Math.min(6000, (m.conteudo ?? "").length * 40);
+}
+const VELOCIDADES = [
+  { v: 1, nome: "Tempo real" },
+  { v: 3, nome: "3× mais rápido" },
+  { v: 20, nome: "Rápido" },
+] as const;
+
 function Bolha({ m }: { m: Msg }) {
   const cliente = m.autor === "cliente";
   const midia = m.tipo !== "texto" && m.midia_url;
@@ -80,6 +109,11 @@ export function Simulador({
   // indicador mostrado antes de cada mensagem do robô aparecer (igual ao WhatsApp)
   const [indicador, setIndicador] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [velocidade, setVelocidade] = useState<number>(1);
+  const velRef = useRef(1);
+  useEffect(() => {
+    velRef.current = velocidade;
+  }, [velocidade]);
   const fim = useRef<HTMLDivElement>(null);
 
   const executar = useCallback(
@@ -92,11 +126,12 @@ export function Simulador({
         if (r.erro) throw new Error(r.erro);
         if (acao === "reiniciar" || acao === "estado") setMsgs(r.mensagens);
         else {
-          // mostra as mensagens uma de cada vez, com “gravando áudio…” antes de áudio e “digitando…” antes do resto
+          // mostra as mensagens uma de cada vez, no mesmo ritmo do WhatsApp (“digitando…” / “gravando áudio…”)
           for (const m of r.mensagens) {
             if (m.autor !== "cliente") {
-              setIndicador(m.tipo === "audio" ? "🎙 gravando áudio…" : "digitando…");
-              await new Promise((ok) => setTimeout(ok, m.tipo === "audio" ? 1500 : 900));
+              setIndicador(m.tipo === "audio" ? "🎙 gravando áudio…" : m.tipo === "texto" ? "digitando…" : "enviando…");
+              const ms = (await tempoReal(m)) / velRef.current;
+              await new Promise((ok) => setTimeout(ok, ms));
             }
             setMsgs((lista) => [...lista, m]);
           }
@@ -145,6 +180,22 @@ export function Simulador({
           <span className="text-sm font-semibold">Testar funil</span>
           <span className="truncate text-[11px] text-suave">Conversa de teste: nada vai para o WhatsApp</span>
         </div>
+        <label className="sr-only" htmlFor="sim-vel">
+          Velocidade do teste
+        </label>
+        <select
+          id="sim-vel"
+          value={velocidade}
+          onChange={(e) => setVelocidade(Number(e.target.value))}
+          title="Velocidade das mensagens no teste"
+          className="min-h-9 rounded-lg border border-borda bg-fundo px-1.5 text-xs text-texto"
+        >
+          {VELOCIDADES.map((v) => (
+            <option key={v.v} value={v.v}>
+              {v.nome}
+            </option>
+          ))}
+        </select>
         <button type="button" onClick={() => void executar("reiniciar")} disabled={ocupado} className="min-h-9 rounded-lg px-2 text-xs text-suave hover:bg-elevado hover:text-texto disabled:opacity-50">
           Reiniciar
         </button>
