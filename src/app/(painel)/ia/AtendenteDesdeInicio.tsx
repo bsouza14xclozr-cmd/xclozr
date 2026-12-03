@@ -11,6 +11,7 @@ export function AtendenteDesdeInicio({ iaLigada }: { iaLigada: boolean }) {
   const [funil, setFunil] = useState<FunilLinha | null | undefined>(undefined);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [abOutros, setAbOutros] = useState<string[]>([]);
 
   useEffect(() => {
     void createClient()
@@ -21,6 +22,18 @@ export function AtendenteDesdeInicio({ iaLigada }: { iaLigada: boolean }) {
       .limit(1)
       .maybeSingle()
       .then(({ data }) => setFunil((data as FunilLinha | null) ?? null));
+    // teste A/B rodando: os outros funis do teste não usam este interruptor
+    void (async () => {
+      const sb = createClient();
+      const { data: t } = await sb.from("testes_ab").select("funis").eq("ativo", true).maybeSingle();
+      const ids = ((t as { funis: string[] } | null)?.funis ?? []) as string[];
+      if (!ids.length) return;
+      const { data: fs } = await sb.from("funis").select("id, nome, padrao, grafo").in("id", ids);
+      const semAgente = ((fs ?? []) as (FunilLinha & { padrao: boolean })[])
+        .filter((f) => !f.padrao && !f.grafo?.nodes?.find((n) => n.data.tipo === "inicio")?.data.config?.atendenteIA)
+        .map((f) => f.nome);
+      setAbOutros(semAgente);
+    })();
   }, []);
 
   if (funil === undefined) return null;
@@ -59,6 +72,11 @@ export function AtendenteDesdeInicio({ iaLigada }: { iaLigada: boolean }) {
         </p>
         {!iaLigada && <p className="mt-1 text-sm text-laranja">Ligue uma IA abaixo primeiro.</p>}
         {iaLigada && !temObjecoes && <p className="mt-1 text-sm text-laranja">Esse funil precisa de um bloco Objeções (é nele que a IA conversa).</p>}
+        {abOutros.length > 0 && (
+          <p className="mt-1 text-sm text-laranja">
+            🧪 Teste A/B rodando: parte dos leads cai em <b>{abOutros.join(", ")}</b>, onde a IA não atende desde a 1ª mensagem. Este botão só muda o funil padrão.
+          </p>
+        )}
         {erro && <p className="mt-1 text-sm text-vermelho">{erro}</p>}
       </div>
       <button
