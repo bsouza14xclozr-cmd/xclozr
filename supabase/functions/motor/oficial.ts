@@ -233,7 +233,12 @@ export async function enviarOficial(cred: CredOficial, c: Contato, s: Saida) {
     // a Cloud API não tem botão "copiar" fora de template: manda o texto e o código numa mensagem só para copiar
     corpo = { ...base, type: "text", text: { body: `${s.titulo ? `*${s.titulo}*\n` : ""}${s.texto}\n\n${s.codigo}` } };
   else if (s.tipo === "botao_pix") corpo = { ...base, type: "text", text: { body: `${s.titulo ? `*${s.titulo}*\n` : ""}${s.texto}\n\nChave Pix (${s.tipoChave}): ${s.chave}\nNome: ${s.nome}` } };
-  else if (s.tipo === "audio") corpo = { ...base, type: "audio", audio: { link: s.url } };
+  else if (s.tipo === "audio") {
+    // mensagem de voz ("gravado na hora") só sai com .ogg Opus: os áudios dos funis têm a versão .ogg ao lado do .mp3
+    const link = /\/funis\/[^?]+\.mp3(\?|$)/i.test(s.url) ? s.url.replace(/\.mp3(\?|$)/i, ".ogg$1") : s.url;
+    const voz = /\.(ogg|opus)(\?|$)/i.test(link);
+    corpo = { ...base, type: "audio", audio: voz ? { link, voice: true } : { link } };
+  }
   else {
     const tipo = s.tipo === "arquivo" ? "document" : s.tipo === "imagem" ? "image" : "video";
     const midia: Record<string, unknown> = /^https?:/.test(s.url) ? { link: s.url } : { id: await subirMidia(cred, s.url) };

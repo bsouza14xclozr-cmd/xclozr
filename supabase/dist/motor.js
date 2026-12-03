@@ -1401,8 +1401,11 @@ ${s.codigo}` } };
 
 Chave Pix (${s.tipoChave}): ${s.chave}
 Nome: ${s.nome}` } };
-  else if (s.tipo === "audio") corpo = { ...base2, type: "audio", audio: { link: s.url } };
-  else {
+  else if (s.tipo === "audio") {
+    const link = /\/funis\/[^?]+\.mp3(\?|$)/i.test(s.url) ? s.url.replace(/\.mp3(\?|$)/i, ".ogg$1") : s.url;
+    const voz = /\.(ogg|opus)(\?|$)/i.test(link);
+    corpo = { ...base2, type: "audio", audio: voz ? { link, voice: true } : { link } };
+  } else {
     const tipo = s.tipo === "arquivo" ? "document" : s.tipo === "imagem" ? "image" : "video";
     const midia = /^https?:/.test(s.url) ? { link: s.url } : { id: await subirMidia(cred, s.url) };
     if ("legenda" in s && s.legenda) midia.caption = s.legenda;
