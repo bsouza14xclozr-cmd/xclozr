@@ -583,10 +583,11 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
         await enviar(ctx, c, { tipo: "texto", texto: `👉 Toque no link para abrir o Pix (o código *copia e cola* e o QR Code estão lá):\n${pix.link}`, esperaMs: 800 });
       } else {
         let foiBotao = false;
+        let botaoGarantido = false;
         if (cfg.botaoCopiar) {
           // botão "📋 Copiar código Pix": o cliente toca e cola no banco (o código é o mesmo do gateway, a confirmação continua automática)
           try {
-            await enviar(ctx, c, {
+            const saidaBotao: Saida = {
               tipo: "botao_copiar",
               titulo: `💠 Pix de ${brl(cobrado.preco_centavos)}`,
               texto: cobrado.nome,
@@ -594,14 +595,17 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
               rotulo: "Copiar código Pix",
               rodape: "Toque no botão, abra o app do banco e cole em Pix copia e cola",
               esperaMs: 800,
-            });
+            };
+            await enviar(ctx, c, saidaBotao);
             foiBotao = true;
+            botaoGarantido = (saidaBotao as { botaoGarantido?: boolean }).botaoGarantido === true;
           } catch (e) {
             ctx.log?.(`botão do Pix falhou, mandando só o código: ${(e as Error).message}`);
           }
         }
         // o código em texto vai sempre (ou como reserva, se o botão não aparecer no aparelho do cliente)
-        if (!foiBotao || cfg.codigoTambem !== false) await enviar(ctx, c, { tipo: "texto", texto: pix.copiaCola, esperaMs: foiBotao ? 1200 : 800 });
+        // (na API oficial o cartão sempre aparece: aí não repete o código)
+        if (!foiBotao || (cfg.codigoTambem !== false && !botaoGarantido)) await enviar(ctx, c, { tipo: "texto", texto: pix.copiaCola, esperaMs: foiBotao ? 1200 : 800 });
         // QR Code (para quem paga por outro aparelho ou prefere escanear): se a imagem falhar, o copia e cola já foi
         if (cfg.enviarQr && pix.qrBase64) {
           try {

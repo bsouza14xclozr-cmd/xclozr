@@ -213,7 +213,10 @@ export async function enviarOficial(cred: CredOficial, c: Contato, s: Saida) {
     const p = dadosDoPix(s.codigo);
     if (p) {
       const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, s, p));
-      if (r.ok) return String(r.dados?.messages?.[0]?.id ?? "");
+      if (r.ok) {
+        (s as { botaoGarantido?: boolean }).botaoGarantido = true; // o cartão oficial sempre aparece: não precisa do código repetido
+        return String(r.dados?.messages?.[0]?.id ?? "");
+      }
       console.error(`[oficial] botão Pix recusado, mandando em texto: ${erroMeta(r).message}`);
     }
   }

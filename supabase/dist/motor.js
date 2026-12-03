@@ -389,9 +389,10 @@ async function executarBloco(ctx, c, funil, n, ultimaMensagem) {
 ${pix.link}`, esperaMs: 800 });
       } else {
         let foiBotao = false;
+        let botaoGarantido = false;
         if (cfg.botaoCopiar) {
           try {
-            await enviar(ctx, c, {
+            const saidaBotao = {
               tipo: "botao_copiar",
               titulo: `💠 Pix de ${brl(cobrado.preco_centavos)}`,
               texto: cobrado.nome,
@@ -399,13 +400,15 @@ ${pix.link}`, esperaMs: 800 });
               rotulo: "Copiar código Pix",
               rodape: "Toque no botão, abra o app do banco e cole em Pix copia e cola",
               esperaMs: 800
-            });
+            };
+            await enviar(ctx, c, saidaBotao);
             foiBotao = true;
+            botaoGarantido = saidaBotao.botaoGarantido === true;
           } catch (e) {
             ctx.log?.(`botão do Pix falhou, mandando só o código: ${e.message}`);
           }
         }
-        if (!foiBotao || cfg.codigoTambem !== false) await enviar(ctx, c, { tipo: "texto", texto: pix.copiaCola, esperaMs: foiBotao ? 1200 : 800 });
+        if (!foiBotao || cfg.codigoTambem !== false && !botaoGarantido) await enviar(ctx, c, { tipo: "texto", texto: pix.copiaCola, esperaMs: foiBotao ? 1200 : 800 });
         if (cfg.enviarQr && pix.qrBase64) {
           try {
             await enviar(ctx, c, { tipo: "imagem", url: pix.qrBase64, legenda: "Ou escaneie o QR Code 👆", esperaMs: 1200 });
@@ -1394,7 +1397,10 @@ async function enviarOficial(cred, c, s) {
     const p = dadosDoPix(s.codigo);
     if (p) {
       const r2 = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, s, p));
-      if (r2.ok) return String(r2.dados?.messages?.[0]?.id ?? "");
+      if (r2.ok) {
+        s.botaoGarantido = true;
+        return String(r2.dados?.messages?.[0]?.id ?? "");
+      }
       console.error(`[oficial] botão Pix recusado, mandando em texto: ${erroMeta(r2).message}`);
     }
   }
