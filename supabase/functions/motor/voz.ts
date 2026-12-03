@@ -47,25 +47,45 @@ export function erroEleven(status: number, texto: string) {
   return new Error(`ElevenLabs recusou (${status}): ${msg}`);
 }
 
-/** Gera (ou reaproveita) o áudio do texto com a voz clonada. Devolve a URL pública do mp3. */
-export async function audioComVoz(db: SupabaseClient, donoId: string, texto: string, cfg?: ConfigVoz | null, forcarModelo?: ModeloVoz): Promise<string | null> {
+/** Gera (ou reaproveita) o áudio do texto com a voz clonada. Devolve a URL pública do mp3 (ou .ogg, para a API oficial). */
+export async function audioComVoz(
+  db: SupabaseClient,
+  donoId: string,
+  texto: string,
+  cfg?: ConfigVoz | null,
+  forcarModelo?: ModeloVoz,
+  formato: "mp3" | "ogg" = "mp3",
+): Promise<string | null> {
   const c = cfg ?? (await configVoz(db, donoId));
   if (!c?.apikey || !c.voice_id) return null;
+  if (formato === "ogg") {
+    // mensagem de voz da API oficial: .ogg Opus; se a ElevenLabs não devolver um Ogg de verdade, cai no mp3
+    try {
+      return await gerarComReserva(db, donoId, c, texto, forcarModelo, "ogg");
+    } catch (e) {
+      if (/créditos|chave de API|plano/i.test((e as Error).message)) throw e;
+      console.error(`[voz] ogg falhou, usando mp3: ${(e as Error).message}`);
+    }
+  }
+  return await gerarComReserva(db, donoId, c, texto, forcarModelo, "mp3");
+}
+
+async function gerarComReserva(db: SupabaseClient, donoId: string, c: ConfigVoz, texto: string, forcarModelo: ModeloVoz | undefined, fmt: "mp3" | "ogg") {
   const escolhido = forcarModelo ?? modeloValido(c.modelo);
   try {
-    return await gerar(db, donoId, c, texto, escolhido);
+    return await gerar(db, donoId, c, texto, escolhido, fmt);
   } catch (e) {
     // se o v4 recusar algo (texto, etiqueta), tenta no modelo clássico antes de desistir — só não adianta se for chave/créditos
     if (escolhido !== "natural" || forcarModelo || /chave de API|créditos|plano/i.test((e as Error).message)) throw e;
-    return await gerar(db, donoId, c, texto, "qualidade");
+    return await gerar(db, donoId, c, texto, "qualidade", fmt);
   }
 }
 
-async function gerar(db: SupabaseClient, donoId: string, c: ConfigVoz, texto: string, chave: ModeloVoz): Promise<string | null> {
+async function gerar(db: SupabaseClient, donoId: string, c: ConfigVoz, texto: string, chave: ModeloVoz, fmt: "mp3" | "ogg" = "mp3"): Promise<string | null> {
   const modelo = MODELOS[chave];
   const t = (chave === "natural" ? texto.trim() : semEtiquetas(texto)).slice(0, 2500);
   if (!semEtiquetas(t)) return null;
-  const nome = `${await sha(`${c.voice_id}|${modelo}|${t}`)}.mp3`;
+  const nome = `${await sha(`${c.voice_id}|${modelo}|${t}`)}.${fmt}`;
   const caminho = `${donoId}/${nome}`;
   const publica = db.storage.from("voz").getPublicUrl(caminho).data.publicUrl;
 
@@ -73,9 +93,9 @@ async function gerar(db: SupabaseClient, donoId: string, c: ConfigVoz, texto: st
   const { data: achou } = await db.storage.from("voz").list(donoId, { search: nome, limit: 1 });
   if (achou?.some((f) => f.name === nome)) return publica;
 
-  const r = await fetch(`${API}/text-to-speech/${encodeURIComponent(c.voice_id!)}?output_format=mp3_44100_128`, {
+  const r = await fetch(`${API}/text-to-speech/${encodeURIComponent(c.voice_id!)}?output_format=${fmt === "ogg" ? "opus_48000_32" : "mp3_44100_128"}`, {
     method: "POST",
-    headers: { "xi-api-key": c.apikey, "content-type": "application/json", accept: "audio/mpeg" },
+    headers: { "xi-api-key": c.apikey, "content-type": "application/json", accept: fmt === "ogg" ? "audio/ogg" : "audio/mpeg" },
     body: JSON.stringify({
       text: t,
       model_id: modelo,
@@ -86,7 +106,9 @@ async function gerar(db: SupabaseClient, donoId: string, c: ConfigVoz, texto: st
   });
   if (!r.ok) throw erroEleven(r.status, await r.text());
   const bytes = new Uint8Array(await r.arrayBuffer());
-  const { error } = await db.storage.from("voz").upload(caminho, bytes, { contentType: "audio/mpeg", upsert: true });
+  // a mensagem de voz do WhatsApp exige o contêiner Ogg ("OggS" no começo do arquivo)
+  if (fmt === "ogg" && String.fromCharCode(...bytes.slice(0, 4)) !== "OggS") throw new Error("a ElevenLabs não devolveu Ogg");
+  const { error } = await db.storage.from("voz").upload(caminho, bytes, { contentType: fmt === "ogg" ? "audio/ogg" : "audio/mpeg", upsert: true });
   if (error) throw new Error(`não consegui guardar o áudio (${error.message})`);
   return publica;
 }

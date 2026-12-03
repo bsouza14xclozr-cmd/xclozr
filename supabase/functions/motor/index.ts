@@ -137,12 +137,14 @@ async function funilPadraoDe(donoId: string, contato: M.Contato, texto?: string)
 }
 
 function ctxPara(donoId: string, simulacao: boolean, cfg: Record<string, string>): M.Ctx {
+  const envio = simulacao ? envioSimulado : criarEnvio(db, cfg);
   return {
     store: criarStore(db, donoId),
-    envio: simulacao ? envioSimulado : criarEnvio(db, cfg),
+    envio,
     log: (m) => console.log(`[motor ${donoId.slice(0, 6)}] ${m}`),
     ia: (c, cfgBloco) => responderIA(db, donoId, c, cfgBloco),
-    voz: (_c, texto) => audioComVoz(db, donoId, texto),
+    // na API oficial a voz sai em .ogg Opus (mensagem de voz "gravada na hora"); na Evolution segue mp3
+    voz: async (c, texto) => audioComVoz(db, donoId, texto, null, undefined, (await envio.ehOficial?.(c)) ? "ogg" : "mp3"),
   };
 }
 

@@ -2572,29 +2572,40 @@ function erroEleven(status, texto) {
   if (/can_not_use_instant_voice_cloning|subscription|upgrade|plan/i.test(msg)) return new Error(`Seu plano da ElevenLabs não permite clonar voz: precisa do Starter ou maior (${msg})`);
   return new Error(`ElevenLabs recusou (${status}): ${msg}`);
 }
-async function audioComVoz(db2, donoId, texto, cfg, forcarModelo) {
+async function audioComVoz(db2, donoId, texto, cfg, forcarModelo, formato = "mp3") {
   const c = cfg ?? await configVoz(db2, donoId);
   if (!c?.apikey || !c.voice_id) return null;
+  if (formato === "ogg") {
+    try {
+      return await gerarComReserva(db2, donoId, c, texto, forcarModelo, "ogg");
+    } catch (e) {
+      if (/créditos|chave de API|plano/i.test(e.message)) throw e;
+      console.error(`[voz] ogg falhou, usando mp3: ${e.message}`);
+    }
+  }
+  return await gerarComReserva(db2, donoId, c, texto, forcarModelo, "mp3");
+}
+async function gerarComReserva(db2, donoId, c, texto, forcarModelo, fmt) {
   const escolhido = forcarModelo ?? modeloValido(c.modelo);
   try {
-    return await gerar(db2, donoId, c, texto, escolhido);
+    return await gerar(db2, donoId, c, texto, escolhido, fmt);
   } catch (e) {
     if (escolhido !== "natural" || forcarModelo || /chave de API|créditos|plano/i.test(e.message)) throw e;
-    return await gerar(db2, donoId, c, texto, "qualidade");
+    return await gerar(db2, donoId, c, texto, "qualidade", fmt);
   }
 }
-async function gerar(db2, donoId, c, texto, chave) {
+async function gerar(db2, donoId, c, texto, chave, fmt = "mp3") {
   const modelo = MODELOS[chave];
   const t = (chave === "natural" ? texto.trim() : semEtiquetas(texto)).slice(0, 2500);
   if (!semEtiquetas(t)) return null;
-  const nome = `${await sha(`${c.voice_id}|${modelo}|${t}`)}.mp3`;
+  const nome = `${await sha(`${c.voice_id}|${modelo}|${t}`)}.${fmt}`;
   const caminho = `${donoId}/${nome}`;
   const publica = db2.storage.from("voz").getPublicUrl(caminho).data.publicUrl;
   const { data: achou } = await db2.storage.from("voz").list(donoId, { search: nome, limit: 1 });
   if (achou?.some((f) => f.name === nome)) return publica;
-  const r = await fetch(`${API}/text-to-speech/${encodeURIComponent(c.voice_id)}?output_format=mp3_44100_128`, {
+  const r = await fetch(`${API}/text-to-speech/${encodeURIComponent(c.voice_id)}?output_format=${fmt === "ogg" ? "opus_48000_32" : "mp3_44100_128"}`, {
     method: "POST",
-    headers: { "xi-api-key": c.apikey, "content-type": "application/json", accept: "audio/mpeg" },
+    headers: { "xi-api-key": c.apikey, "content-type": "application/json", accept: fmt === "ogg" ? "audio/ogg" : "audio/mpeg" },
     body: JSON.stringify({
       text: t,
       model_id: modelo,
@@ -2605,7 +2616,8 @@ async function gerar(db2, donoId, c, texto, chave) {
   });
   if (!r.ok) throw erroEleven(r.status, await r.text());
   const bytes = new Uint8Array(await r.arrayBuffer());
-  const { error } = await db2.storage.from("voz").upload(caminho, bytes, { contentType: "audio/mpeg", upsert: true });
+  if (fmt === "ogg" && String.fromCharCode(...bytes.slice(0, 4)) !== "OggS") throw new Error("a ElevenLabs não devolveu Ogg");
+  const { error } = await db2.storage.from("voz").upload(caminho, bytes, { contentType: fmt === "ogg" ? "audio/ogg" : "audio/mpeg", upsert: true });
   if (error) throw new Error(`não consegui guardar o áudio (${error.message})`);
   return publica;
 }
@@ -2710,12 +2722,14 @@ async function funilPadraoDe(donoId, contato, texto) {
   return padrao ? store.funil(padrao.id) : null;
 }
 function ctxPara(donoId, simulacao, cfg) {
+  const envio = simulacao ? envioSimulado : criarEnvio(db, cfg);
   return {
     store: criarStore(db, donoId),
-    envio: simulacao ? envioSimulado : criarEnvio(db, cfg),
+    envio,
     log: (m) => console.log(`[motor ${donoId.slice(0, 6)}] ${m}`),
     ia: (c, cfgBloco) => responderIA(db, donoId, c, cfgBloco),
-    voz: (_c, texto) => audioComVoz(db, donoId, texto)
+    // na API oficial a voz sai em .ogg Opus (mensagem de voz "gravada na hora"); na Evolution segue mp3
+    voz: async (c, texto) => audioComVoz(db, donoId, texto, null, void 0, await envio.ehOficial?.(c) ? "ogg" : "mp3")
   };
 }
 async function rotaIA(req) {

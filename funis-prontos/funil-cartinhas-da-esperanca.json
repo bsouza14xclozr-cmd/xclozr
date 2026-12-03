@@ -1,0 +1,1075 @@
+{
+ "formato": "xclozr-funil",
+ "versao": 1,
+ "nome": "Cartinhas da Esperança — X1 com voz",
+ "grafo": {
+  "nodes": [
+   {
+    "id": "inicio",
+    "type": "bloco",
+    "position": {
+     "x": 80,
+     "y": 200
+    },
+    "data": {
+     "tipo": "inicio",
+     "config": {
+      "atendenteIA": true
+     }
+    }
+   },
+   {
+    "id": "boas_vindas",
+    "type": "bloco",
+    "position": {
+     "x": 420,
+     "y": 200
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "espera",
+        "segundos": 8,
+        "digitando": true
+       },
+       {
+        "tipo": "texto",
+        "texto": "Graça e paz, {nome}! 🙏 Que bom que você chamou!"
+       },
+       {
+        "tipo": "espera",
+        "segundos": 3,
+        "digitando": true
+       },
+       {
+        "tipo": "voz",
+        "texto": "[warmly] Oi, {nome}! Que alegria você ter chamado aqui. Deixa eu te contar rapidinho: as Cartinhas da Esperança são cinquenta e quatro cartinhas, cada uma com uma palavra e um versículo... fé, paz, coragem, cura, esperança. Você imprime numa folha comum, recorta, coloca numa cestinha, e quem precisar de uma palavra especial é só pegar. [excited] É muito lindo! Me conta aqui embaixo onde você pensa em usar, que eu te mostro certinho."
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "menu_tipo",
+    "type": "bloco",
+    "position": {
+     "x": 760,
+     "y": 200
+    },
+    "data": {
+     "tipo": "menu",
+     "config": {
+      "texto": "Me conta: onde você pensa em usar as cartinhas? 👇",
+      "opcoes": [
+       "Na entrada da igreja",
+       "Na célula / EBD",
+       "Em casa ou pra presentear",
+       "Em visitas e eventos"
+      ],
+      "esperarMin": 10,
+      "msgInvalida": ""
+     }
+    }
+   },
+   {
+    "id": "demo_igreja",
+    "type": "bloco",
+    "position": {
+     "x": 1100,
+     "y": -145
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "espera",
+        "segundos": 2,
+        "digitando": true
+       },
+       {
+        "tipo": "texto",
+        "texto": "Fica lindo na entrada da igreja! 😍 Uma cestinha com a plaquinha *\"Pegue uma palavra\"*: quem chega pega uma cartinha antes do culto e sai com um versículo no coração 💛"
+       },
+       {
+        "tipo": "espera",
+        "segundos": 3,
+        "digitando": true
+       },
+       {
+        "tipo": "texto",
+        "texto": "O que vem no kit:\n✅ *54 cartinhas* diferentes, cada uma com uma palavra e um versículo (Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção e muito mais)\n✅ 6 cartinhas por folha A4, é só recortar na linha tracejada\n✅ Plaquinha *\"Pegue uma palavra\"* em 2 tamanhos pra colocar junto da cesta\n✅ Guia de como imprimir e montar\n\nÉ um PDF: você imprime em casa, em papel comum, *quantas vezes quiser* 🖨️"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "demo_celula",
+    "type": "bloco",
+    "position": {
+     "x": 1100,
+     "y": 115
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "espera",
+        "segundos": 2,
+        "digitando": true
+       },
+       {
+        "tipo": "texto",
+        "texto": "Perfeito pra célula e EBD! 😍 Cada pessoa sorteia uma cartinha e lê o versículo pro grupo, vira um momento lindo de partilha 💛"
+       },
+       {
+        "tipo": "espera",
+        "segundos": 3,
+        "digitando": true
+       },
+       {
+        "tipo": "texto",
+        "texto": "O que vem no kit:\n✅ *54 cartinhas* diferentes, cada uma com uma palavra e um versículo (Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção e muito mais)\n✅ 6 cartinhas por folha A4, é só recortar na linha tracejada\n✅ Plaquinha *\"Pegue uma palavra\"* em 2 tamanhos pra colocar junto da cesta\n✅ Guia de como imprimir e montar\n\nÉ um PDF: você imprime em casa, em papel comum, *quantas vezes quiser* 🖨️"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "demo_casa",
+    "type": "bloco",
+    "position": {
+     "x": 1100,
+     "y": 375
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "espera",
+        "segundos": 2,
+        "digitando": true
+       },
+       {
+        "tipo": "texto",
+        "texto": "Que lindo! 😍 Em casa dá pra deixar a cestinha na mesa do café, uma palavra por dia pra começar o dia. E de presente fica um carinho enorme 💛"
+       },
+       {
+        "tipo": "espera",
+        "segundos": 3,
+        "digitando": true
+       },
+       {
+        "tipo": "texto",
+        "texto": "O que vem no kit:\n✅ *54 cartinhas* diferentes, cada uma com uma palavra e um versículo (Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção e muito mais)\n✅ 6 cartinhas por folha A4, é só recortar na linha tracejada\n✅ Plaquinha *\"Pegue uma palavra\"* em 2 tamanhos pra colocar junto da cesta\n✅ Guia de como imprimir e montar\n\nÉ um PDF: você imprime em casa, em papel comum, *quantas vezes quiser* 🖨️"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "demo_visitas",
+    "type": "bloco",
+    "position": {
+     "x": 1100,
+     "y": 635
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "espera",
+        "segundos": 2,
+        "digitando": true
+       },
+       {
+        "tipo": "texto",
+        "texto": "Perfeito pra visitas e eventos! 😍 Leva a cestinha nas visitas, encontros, retiros e cultos especiais: cada pessoa leva uma palavra pra casa 💛"
+       },
+       {
+        "tipo": "espera",
+        "segundos": 3,
+        "digitando": true
+       },
+       {
+        "tipo": "texto",
+        "texto": "O que vem no kit:\n✅ *54 cartinhas* diferentes, cada uma com uma palavra e um versículo (Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção e muito mais)\n✅ 6 cartinhas por folha A4, é só recortar na linha tracejada\n✅ Plaquinha *\"Pegue uma palavra\"* em 2 tamanhos pra colocar junto da cesta\n✅ Guia de como imprimir e montar\n\nÉ um PDF: você imprime em casa, em papel comum, *quantas vezes quiser* 🖨️"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "oferta",
+    "type": "bloco",
+    "position": {
+     "x": 1440,
+     "y": 200
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "espera",
+        "segundos": 2,
+        "digitando": true
+       },
+       {
+        "tipo": "imagem",
+        "url": "https://xclozr.vercel.app/funis/cartinhas/01-capa.jpg",
+        "legenda": "Essa é a capa do kit 😍"
+       },
+       {
+        "tipo": "espera",
+        "segundos": 2,
+        "digitando": true
+       },
+       {
+        "tipo": "imagem",
+        "url": "https://xclozr.vercel.app/funis/cartinhas/02-cartinhas.jpg",
+        "legenda": "E olha uma das folhas: 6 cartinhas, é só recortar ✂️"
+       },
+       {
+        "tipo": "espera",
+        "segundos": 3,
+        "digitando": true
+       },
+       {
+        "tipo": "voz",
+        "texto": "[warmly] Olha só que coisa linda... cada cartinha tem uma palavra e o versículo, e você imprime quantas vezes quiser. Quando a cesta esvaziar, é só imprimir de novo. E o kit completo, com as cinquenta e quatro cartinhas e a plaquinha, sai só por treze reais. [excited] Quer que eu já te mande o Pix?"
+       },
+       {
+        "tipo": "espera",
+        "segundos": 3,
+        "digitando": true
+       },
+       {
+        "tipo": "texto",
+        "texto": "💌 *Cartinhas da Esperança* por *apenas R$13*\n✅ PDF pronto pra imprimir, chega aqui no WhatsApp\n\nPosso te mandar o Pix agora?"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "objecoes",
+    "type": "bloco",
+    "position": {
+     "x": 1780,
+     "y": 200
+    },
+    "data": {
+     "tipo": "objecoes",
+     "config": {
+      "iaLigada": true,
+      "objecoes": [
+       {
+        "palavras": "impresso, digital, pdf, físico, fisico, correio, entrega em casa",
+        "resposta": "É digital, em PDF 📄 Você recebe aqui no WhatsApp e imprime em casa, em papel comum, quantas vezes quiser 🖨️ Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "como funciona, como monta, montar, difícil, dificil, recortar, cortar",
+        "resposta": "Bem simples: imprime em tamanho real, recorta na linha tracejada e coloca numa cestinha com a plaquinha do lado ✂️ Em poucos minutos fica pronto! Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "quantas, quantos modelos, quantas cartinhas, modelos",
+        "resposta": "São *54 cartinhas* diferentes, cada uma com uma palavra e um versículo, 6 por folha A4 💛 Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "versículo, versiculo, palavras, quais palavras, temas",
+        "resposta": "Tem Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção, Amor, Força, Gratidão, Família, Saúde e muito mais, cada uma com o seu versículo 📖 Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "papel, impressora, colorida, preto e branco, gráfica, grafica",
+        "resposta": "Papel comum A4 já funciona! Se quiser mais firme, usa um papel 180 g. Fica mais lindo colorido, mas imprime em qualquer impressora 🖨️ Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "quantas vezes, copias, cópias, imprimir de novo, repor",
+        "resposta": "Quantas vezes quiser! Quando a cesta esvaziar, você imprime de novo só as páginas que faltam 🙌 Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "caro, desconto, valor, preço, preco, agora não, agora nao, sem dinheiro, depois",
+        "resposta": "Entendo! Mas olha: são R$13 por 54 cartinhas, e você imprime quantas vezes quiser, menos de 25 centavos por cartinha 🙏 Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "golpe, confiável, confiavel, seguro, verdade, medo",
+        "resposta": "Pode ficar tranquilo(a)! Assim que você me manda o comprovante, o kit chega aqui mesmo. E se der qualquer problema eu resolvo pessoalmente 🙏 Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "cartão, cartao, boleto, crédito, credito, parcelar",
+        "resposta": "Por enquanto é só no Pix, e por isso é rapidinho ⚡ Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "quando chega, demora, prazo, quanto tempo",
+        "resposta": "É rapidinho! Pagou, me manda o comprovante aqui e o kit chega na hora ⚡ Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "amostra, exemplo, ver antes, foto, mostrar",
+        "resposta": "Claro! As fotos aqui em cima são do kit de verdade: a capa e uma das folhas com 6 cartinhas 😍 Posso te mandar o Pix pra você receber agora?"
+       },
+       {
+        "palavras": "presente, presentear, dar de presente, lembrancinha",
+        "resposta": "Fica um presente lindo! Dá pra montar uma cestinha ou entregar uma cartinha dentro de um cartão 💛 Posso te mandar o Pix?"
+       }
+      ],
+      "msgReacao": "🙏🙏 Amém! Quer que eu já te mande o Pix de R$13 pra você receber as cartinhas agora?",
+      "esperarMin": 120,
+      "naoEntendeu": "Entendi! 🙏 Ficou com alguma dúvida? Se quiser, já te mando o Pix de R$13 e o kit chega rapidinho 😉",
+      "iaInstrucoes": "Você é quem vende as Cartinhas da Esperança no WhatsApp: cristão(ã), acolhedor(a), alegre e direto(a). Pode usar \"Graça e paz\" e \"irmão(ã)\" com moderação. Frases curtas, jeito de WhatsApp. Sempre termine convidando para gerar o Pix.",
+      "iaConhecimento": "PRODUTO: Cartinhas da Esperança — kit digital em PDF (13 páginas, A4), por R$ 13 no Pix.\n\nO QUE VEM: 54 cartinhas diferentes, cada uma com \"Para quando precisar de\" + uma palavra (Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção, Amor, Alegria, Força, Gratidão, Perdão, Vitória, Luz, Conforto, Ânimo, Descanso, Provisão, Fidelidade, Graça, Misericórdia, Bondade, Paciência, Humildade, Oração, Louvor, Confiança, Renovo, Libertação, Salvação, Vida, Bênção, União, Família, Saúde, Direção e outras), um versículo curto e a referência bíblica (ex.: Fé — Hebreus 11:1; Coragem — Josué 1:9; Força — Filipenses 4:13). 6 cartinhas por folha A4, 9 folhas de cartinhas, com flores nas bordas. Plaquinha \"Pegue uma palavra — Deus tem uma palavra para você hoje\" em 2 tamanhos (grande para ficar em pé com papelão, pequena para cestas menores, mesas de EBD e visitas). Página \"Como usar o seu kit\".\n\nCOMO MONTAR: imprimir em tamanho real (100%, não \"ajustar à página\"), de preferência em cores; papel comum 75 g funciona, papel 180 g deixa mais firme. Recortar na linha tracejada; se quiser, dobrar ao meio (palavra na frente, versículo dentro). Colocar tudo misturado numa cesta ou recipiente bonito, com a plaquinha ao lado. Quando a cesta esvaziar, imprime só as páginas que faltam.\nONDE USAR: entrada da igreja (quem chega pega uma palavra), EBD e célula (cada um sorteia e lê para o grupo), visitas, encontros, retiros, cultos especiais, em casa (uma cartinha por dia na mesa do café), presentear.\nCÓPIAS: compra uma vez e imprime quantas vezes quiser, para uso pessoal, familiar e na igreja. Não pode revender o arquivo.\nENTREGA: digital, o PDF chega automaticamente aqui no WhatsApp depois que o pagamento é confirmado. Não é impresso e não vai pelo correio.\nPAGAMENTO: só Pix, pela chave e-mail. Depois de pagar, a pessoa manda o comprovante aqui e o kit é enviado.\nVERSÍCULOS: adaptações com a referência bíblica para a leitura completa.\nNÃO PROMETA o que não está no kit: cartinhas personalizadas com nome, versão impressa, envio pelo correio, outros temas. Garantia/reembolso: diga que vai confirmar com a equipe.",
+      "palavrasCompra": "quero, sim, pode, pix, bora, manda, gera, como pago, como faço, vou querer, aceito, claro, ok"
+     }
+    }
+   },
+   {
+    "id": "reengaja",
+    "type": "bloco",
+    "position": {
+     "x": 1780,
+     "y": 499
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "texto",
+        "texto": "{nome}, imagina a cestinha cheia de palavras de Deus pra quem chega... 😍 Ainda quer o kit? Me fala *SIM* que eu te mando o Pix 🙏"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "objecoes_2",
+    "type": "bloco",
+    "position": {
+     "x": 2100,
+     "y": 460
+    },
+    "data": {
+     "tipo": "objecoes",
+     "config": {
+      "iaLigada": true,
+      "objecoes": [
+       {
+        "palavras": "impresso, digital, pdf, físico, fisico, correio, entrega em casa",
+        "resposta": "É digital, em PDF 📄 Você recebe aqui no WhatsApp e imprime em casa, em papel comum, quantas vezes quiser 🖨️ Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "como funciona, como monta, montar, difícil, dificil, recortar, cortar",
+        "resposta": "Bem simples: imprime em tamanho real, recorta na linha tracejada e coloca numa cestinha com a plaquinha do lado ✂️ Em poucos minutos fica pronto! Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "quantas, quantos modelos, quantas cartinhas, modelos",
+        "resposta": "São *54 cartinhas* diferentes, cada uma com uma palavra e um versículo, 6 por folha A4 💛 Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "versículo, versiculo, palavras, quais palavras, temas",
+        "resposta": "Tem Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção, Amor, Força, Gratidão, Família, Saúde e muito mais, cada uma com o seu versículo 📖 Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "papel, impressora, colorida, preto e branco, gráfica, grafica",
+        "resposta": "Papel comum A4 já funciona! Se quiser mais firme, usa um papel 180 g. Fica mais lindo colorido, mas imprime em qualquer impressora 🖨️ Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "quantas vezes, copias, cópias, imprimir de novo, repor",
+        "resposta": "Quantas vezes quiser! Quando a cesta esvaziar, você imprime de novo só as páginas que faltam 🙌 Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "caro, desconto, valor, preço, preco, agora não, agora nao, sem dinheiro, depois",
+        "resposta": "Entendo! Mas olha: são R$13 por 54 cartinhas, e você imprime quantas vezes quiser, menos de 25 centavos por cartinha 🙏 Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "golpe, confiável, confiavel, seguro, verdade, medo",
+        "resposta": "Pode ficar tranquilo(a)! Assim que você me manda o comprovante, o kit chega aqui mesmo. E se der qualquer problema eu resolvo pessoalmente 🙏 Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "cartão, cartao, boleto, crédito, credito, parcelar",
+        "resposta": "Por enquanto é só no Pix, e por isso é rapidinho ⚡ Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "quando chega, demora, prazo, quanto tempo",
+        "resposta": "É rapidinho! Pagou, me manda o comprovante aqui e o kit chega na hora ⚡ Posso te mandar o Pix?"
+       },
+       {
+        "palavras": "amostra, exemplo, ver antes, foto, mostrar",
+        "resposta": "Claro! As fotos aqui em cima são do kit de verdade: a capa e uma das folhas com 6 cartinhas 😍 Posso te mandar o Pix pra você receber agora?"
+       },
+       {
+        "palavras": "presente, presentear, dar de presente, lembrancinha",
+        "resposta": "Fica um presente lindo! Dá pra montar uma cestinha ou entregar uma cartinha dentro de um cartão 💛 Posso te mandar o Pix?"
+       }
+      ],
+      "msgReacao": "🙏🙏 Amém! Quer que eu já te mande o Pix de R$13 pra você receber as cartinhas agora?",
+      "esperarMin": 1440,
+      "naoEntendeu": "Entendi! 🙏 Ficou com alguma dúvida? Se quiser, já te mando o Pix de R$13 e o kit chega rapidinho 😉",
+      "iaInstrucoes": "Você é quem vende as Cartinhas da Esperança no WhatsApp: cristão(ã), acolhedor(a), alegre e direto(a). Pode usar \"Graça e paz\" e \"irmão(ã)\" com moderação. Frases curtas, jeito de WhatsApp. Sempre termine convidando para gerar o Pix.",
+      "iaConhecimento": "PRODUTO: Cartinhas da Esperança — kit digital em PDF (13 páginas, A4), por R$ 13 no Pix.\n\nO QUE VEM: 54 cartinhas diferentes, cada uma com \"Para quando precisar de\" + uma palavra (Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção, Amor, Alegria, Força, Gratidão, Perdão, Vitória, Luz, Conforto, Ânimo, Descanso, Provisão, Fidelidade, Graça, Misericórdia, Bondade, Paciência, Humildade, Oração, Louvor, Confiança, Renovo, Libertação, Salvação, Vida, Bênção, União, Família, Saúde, Direção e outras), um versículo curto e a referência bíblica (ex.: Fé — Hebreus 11:1; Coragem — Josué 1:9; Força — Filipenses 4:13). 6 cartinhas por folha A4, 9 folhas de cartinhas, com flores nas bordas. Plaquinha \"Pegue uma palavra — Deus tem uma palavra para você hoje\" em 2 tamanhos (grande para ficar em pé com papelão, pequena para cestas menores, mesas de EBD e visitas). Página \"Como usar o seu kit\".\n\nCOMO MONTAR: imprimir em tamanho real (100%, não \"ajustar à página\"), de preferência em cores; papel comum 75 g funciona, papel 180 g deixa mais firme. Recortar na linha tracejada; se quiser, dobrar ao meio (palavra na frente, versículo dentro). Colocar tudo misturado numa cesta ou recipiente bonito, com a plaquinha ao lado. Quando a cesta esvaziar, imprime só as páginas que faltam.\nONDE USAR: entrada da igreja (quem chega pega uma palavra), EBD e célula (cada um sorteia e lê para o grupo), visitas, encontros, retiros, cultos especiais, em casa (uma cartinha por dia na mesa do café), presentear.\nCÓPIAS: compra uma vez e imprime quantas vezes quiser, para uso pessoal, familiar e na igreja. Não pode revender o arquivo.\nENTREGA: digital, o PDF chega automaticamente aqui no WhatsApp depois que o pagamento é confirmado. Não é impresso e não vai pelo correio.\nPAGAMENTO: só Pix, pela chave e-mail. Depois de pagar, a pessoa manda o comprovante aqui e o kit é enviado.\nVERSÍCULOS: adaptações com a referência bíblica para a leitura completa.\nNÃO PROMETA o que não está no kit: cartinhas personalizadas com nome, versão impressa, envio pelo correio, outros temas. Garantia/reembolso: diga que vai confirmar com a equipe.",
+      "palavrasCompra": "quero, sim, pode, pix, bora, manda, gera, como pago, como faço, vou querer, aceito, claro, ok"
+     }
+    }
+   },
+   {
+    "id": "pix",
+    "type": "bloco",
+    "position": {
+     "x": 2310,
+     "y": -80
+    },
+    "data": {
+     "tipo": "pix",
+     "config": {
+      "texto": "Aqui está o Pix de *R$13,00* 👇 Paga pela chave e-mail abaixo e me manda o comprovante aqui, que eu já te envio as cartinhas 🙌",
+      "modoPix": "chave",
+      "botaoPix": false,
+      "expiraMin": 1440,
+      "produtoId": "b2ce530c-328c-4055-996d-ea0e172fd6cc",
+      "esperarMin": 15,
+      "chaveWhatsApp": "bsouza14@gmail.com",
+      "nomeRecebedor": "Bruno de Souza Carvalho",
+      "esperarComprovanteMin": 30
+     }
+    }
+   },
+   {
+    "id": "marca_comprador",
+    "type": "bloco",
+    "position": {
+     "x": 2460,
+     "y": -30
+    },
+    "data": {
+     "tipo": "acao",
+     "config": {
+      "acoes": [
+       {
+        "tipo": "etiqueta_add",
+        "valor": "comprou-cartinhas"
+       },
+       {
+        "tipo": "etiqueta_remover",
+        "valor": "pix-pendente"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "entrega",
+    "type": "bloco",
+    "position": {
+     "x": 2800,
+     "y": -30
+    },
+    "data": {
+     "tipo": "entregar",
+     "config": {
+      "texto": "Pagamento confirmado! Deus abençoe, {nome} 🙏 Aqui estão as suas *Cartinhas da Esperança* 👇\n\nDica: imprima em *tamanho real (100%)*, não em \"ajustar à página\" 😉",
+      "produtoId": "b2ce530c-328c-4055-996d-ea0e172fd6cc"
+     }
+    }
+   },
+   {
+    "id": "agradecimento",
+    "type": "bloco",
+    "position": {
+     "x": 3140,
+     "y": -230
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "espera",
+        "segundos": 4,
+        "digitando": true
+       },
+       {
+        "tipo": "voz",
+        "texto": "[warmly] Oi! Passando aqui só pra te agradecer, viu? De coração. Suas cartinhas já estão aí em cima. Uma dica: imprime em tamanho real, que elas saem do tamanho certinho. Depois é só recortar e montar a cestinha com a plaquinha do lado. [excited] Vai ser uma bênção pra quem pegar uma palavra! Deus abençoe, tá bom?"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "fechamento",
+    "type": "bloco",
+    "position": {
+     "x": 3480,
+     "y": -30
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "texto",
+        "texto": "Qualquer dúvida na hora de imprimir ou montar, é só me chamar aqui! Deus abençoe 🙏💌"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "espera_posvenda",
+    "type": "bloco",
+    "position": {
+     "x": 3820,
+     "y": -30
+    },
+    "data": {
+     "tipo": "esperar",
+     "config": {
+      "unidade": "dias",
+      "quantidade": 2,
+      "cancelaSeResponder": false
+     }
+    }
+   },
+   {
+    "id": "posvenda",
+    "type": "bloco",
+    "position": {
+     "x": 4160,
+     "y": -30
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "texto",
+        "texto": "{nome}, já montou a sua cestinha? 😍 Se puder, me manda uma *foto* aqui, vou amar ver como ficou! 💛"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "marca_pendente",
+    "type": "bloco",
+    "position": {
+     "x": 2460,
+     "y": 430
+    },
+    "data": {
+     "tipo": "acao",
+     "config": {
+      "acoes": [
+       {
+        "tipo": "etiqueta_add",
+        "valor": "pix-pendente"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "rec_15min",
+    "type": "bloco",
+    "position": {
+     "x": 2800,
+     "y": 430
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "espera",
+        "segundos": 3,
+        "digitando": true
+       },
+       {
+        "tipo": "voz",
+        "texto": "[warmly] {nome}, vi que você ainda não conseguiu fazer o Pix... tá tudo bem? Se tiver qualquer dúvida, me fala aqui. A chave tá aí em cima, e assim que você me mandar o comprovante eu já te envio as cartinhas."
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "espera_2h",
+    "type": "bloco",
+    "position": {
+     "x": 3140,
+     "y": 430
+    },
+    "data": {
+     "tipo": "esperar",
+     "config": {
+      "unidade": "minutos",
+      "quantidade": 105,
+      "cancelaSeResponder": false
+     }
+    }
+   },
+   {
+    "id": "cond_2h",
+    "type": "bloco",
+    "position": {
+     "x": 3480,
+     "y": 430
+    },
+    "data": {
+     "tipo": "condicao",
+     "config": {
+      "logica": "todas",
+      "regras": [
+       {
+        "tipo": "pix_pendente",
+        "valor": "",
+        "operador": "sim"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "rec_2h",
+    "type": "bloco",
+    "position": {
+     "x": 3820,
+     "y": 430
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "espera",
+        "segundos": 3,
+        "digitando": true
+       },
+       {
+        "tipo": "voz",
+        "texto": "[warmly] Oi, {nome}! Passando de novo só pra lembrar das suas Cartinhas da Esperança. Imagina a cestinha na entrada, cada pessoa levando uma palavra de Deus pra casa... Se ainda quiser, é só pagar pela chave aí em cima e me mandar o comprovante."
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "espera_24h",
+    "type": "bloco",
+    "position": {
+     "x": 4160,
+     "y": 430
+    },
+    "data": {
+     "tipo": "esperar",
+     "config": {
+      "unidade": "horas",
+      "quantidade": 20,
+      "cancelaSeResponder": false
+     }
+    }
+   },
+   {
+    "id": "cond_24h",
+    "type": "bloco",
+    "position": {
+     "x": 4500,
+     "y": 430
+    },
+    "data": {
+     "tipo": "condicao",
+     "config": {
+      "logica": "todas",
+      "regras": [
+       {
+        "tipo": "pix_pendente",
+        "valor": "",
+        "operador": "sim"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "rec_24h",
+    "type": "bloco",
+    "position": {
+     "x": 4840,
+     "y": 430
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "texto",
+        "texto": "Passando só pra lembrar: as cartinhas ainda estão saindo por R$13 🙏 Se não for o momento, tudo bem, que Deus te abençoe!"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "expirou",
+    "type": "bloco",
+    "position": {
+     "x": 2460,
+     "y": 706
+    },
+    "data": {
+     "tipo": "mensagem",
+     "config": {
+      "itens": [
+       {
+        "tipo": "texto",
+        "texto": "{nome}, seu pedido expirou ⏳ Se ainda quiser as cartinhas, é só me mandar *QUERO* que eu te passo o Pix de novo 🙏"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "menu_lembrete_1",
+    "type": "bloco",
+    "position": {
+     "x": 760,
+     "y": 520
+    },
+    "data": {
+     "tipo": "menu",
+     "config": {
+      "texto": "Oi, {nome}! Ainda está por aí? 😊 Me conta onde você quer usar as cartinhas, que eu te mostro tudinho 👇",
+      "opcoes": [
+       "Na entrada da igreja",
+       "Na célula / EBD",
+       "Em casa ou pra presentear",
+       "Em visitas e eventos"
+      ],
+      "esperarMin": 180,
+      "msgInvalida": ""
+     }
+    }
+   },
+   {
+    "id": "menu_lembrete_2",
+    "type": "bloco",
+    "position": {
+     "x": 760,
+     "y": 840
+    },
+    "data": {
+     "tipo": "menu",
+     "config": {
+      "texto": "Passando aqui de novo 🙏 Ainda quer conhecer as Cartinhas da Esperança? É só me dizer onde vai usar 👇",
+      "opcoes": [
+       "Na entrada da igreja",
+       "Na célula / EBD",
+       "Em casa ou pra presentear",
+       "Em visitas e eventos"
+      ],
+      "esperarMin": 1320,
+      "msgInvalida": ""
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e_inicio_seguir_boas_vindas",
+    "source": "inicio",
+    "target": "boas_vindas",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_boas_vindas_seguir_menu_tipo",
+    "source": "boas_vindas",
+    "target": "menu_tipo",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_tipo_opcao_0_demo_igreja",
+    "source": "menu_tipo",
+    "target": "demo_igreja",
+    "sourceHandle": "opcao_0",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_tipo_opcao_1_demo_celula",
+    "source": "menu_tipo",
+    "target": "demo_celula",
+    "sourceHandle": "opcao_1",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_tipo_opcao_2_demo_casa",
+    "source": "menu_tipo",
+    "target": "demo_casa",
+    "sourceHandle": "opcao_2",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_tipo_opcao_3_demo_visitas",
+    "source": "menu_tipo",
+    "target": "demo_visitas",
+    "sourceHandle": "opcao_3",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_lembrete_1_opcao_0_demo_igreja",
+    "source": "menu_lembrete_1",
+    "target": "demo_igreja",
+    "sourceHandle": "opcao_0",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_lembrete_1_opcao_1_demo_celula",
+    "source": "menu_lembrete_1",
+    "target": "demo_celula",
+    "sourceHandle": "opcao_1",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_lembrete_1_opcao_2_demo_casa",
+    "source": "menu_lembrete_1",
+    "target": "demo_casa",
+    "sourceHandle": "opcao_2",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_lembrete_1_opcao_3_demo_visitas",
+    "source": "menu_lembrete_1",
+    "target": "demo_visitas",
+    "sourceHandle": "opcao_3",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_lembrete_2_opcao_0_demo_igreja",
+    "source": "menu_lembrete_2",
+    "target": "demo_igreja",
+    "sourceHandle": "opcao_0",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_lembrete_2_opcao_1_demo_celula",
+    "source": "menu_lembrete_2",
+    "target": "demo_celula",
+    "sourceHandle": "opcao_1",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_lembrete_2_opcao_2_demo_casa",
+    "source": "menu_lembrete_2",
+    "target": "demo_casa",
+    "sourceHandle": "opcao_2",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_lembrete_2_opcao_3_demo_visitas",
+    "source": "menu_lembrete_2",
+    "target": "demo_visitas",
+    "sourceHandle": "opcao_3",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_tipo_sem_resposta_menu_lembrete_1",
+    "source": "menu_tipo",
+    "target": "menu_lembrete_1",
+    "sourceHandle": "sem_resposta",
+    "targetHandle": null
+   },
+   {
+    "id": "e_menu_lembrete_1_sem_resposta_menu_lembrete_2",
+    "source": "menu_lembrete_1",
+    "target": "menu_lembrete_2",
+    "sourceHandle": "sem_resposta",
+    "targetHandle": null
+   },
+   {
+    "id": "e_demo_igreja_seguir_oferta",
+    "source": "demo_igreja",
+    "target": "oferta",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_demo_celula_seguir_oferta",
+    "source": "demo_celula",
+    "target": "oferta",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_demo_casa_seguir_oferta",
+    "source": "demo_casa",
+    "target": "oferta",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_demo_visitas_seguir_oferta",
+    "source": "demo_visitas",
+    "target": "oferta",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_oferta_seguir_objecoes",
+    "source": "oferta",
+    "target": "objecoes",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_objecoes_comprar_pix",
+    "source": "objecoes",
+    "target": "pix",
+    "sourceHandle": "comprar",
+    "targetHandle": null
+   },
+   {
+    "id": "e_objecoes_sem_resposta_reengaja",
+    "source": "objecoes",
+    "target": "reengaja",
+    "sourceHandle": "sem_resposta",
+    "targetHandle": null
+   },
+   {
+    "id": "e_reengaja_seguir_objecoes_2",
+    "source": "reengaja",
+    "target": "objecoes_2",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_objecoes_2_comprar_pix",
+    "source": "objecoes_2",
+    "target": "pix",
+    "sourceHandle": "comprar",
+    "targetHandle": null
+   },
+   {
+    "id": "e_pix_pagou_marca_comprador",
+    "source": "pix",
+    "target": "marca_comprador",
+    "sourceHandle": "pagou",
+    "targetHandle": null
+   },
+   {
+    "id": "e_marca_comprador_seguir_entrega",
+    "source": "marca_comprador",
+    "target": "entrega",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_entrega_seguir_agradecimento",
+    "source": "entrega",
+    "target": "agradecimento",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_agradecimento_seguir_fechamento",
+    "source": "agradecimento",
+    "target": "fechamento",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_fechamento_seguir_espera_posvenda",
+    "source": "fechamento",
+    "target": "espera_posvenda",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_espera_posvenda_seguir_posvenda",
+    "source": "espera_posvenda",
+    "target": "posvenda",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_pix_nao_pagou_marca_pendente",
+    "source": "pix",
+    "target": "marca_pendente",
+    "sourceHandle": "nao_pagou",
+    "targetHandle": null
+   },
+   {
+    "id": "e_marca_pendente_seguir_rec_15min",
+    "source": "marca_pendente",
+    "target": "rec_15min",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_rec_15min_seguir_espera_2h",
+    "source": "rec_15min",
+    "target": "espera_2h",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_espera_2h_seguir_cond_2h",
+    "source": "espera_2h",
+    "target": "cond_2h",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_cond_2h_sim_rec_2h",
+    "source": "cond_2h",
+    "target": "rec_2h",
+    "sourceHandle": "sim",
+    "targetHandle": null
+   },
+   {
+    "id": "e_rec_2h_seguir_espera_24h",
+    "source": "rec_2h",
+    "target": "espera_24h",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_espera_24h_seguir_cond_24h",
+    "source": "espera_24h",
+    "target": "cond_24h",
+    "sourceHandle": "seguir",
+    "targetHandle": null
+   },
+   {
+    "id": "e_cond_24h_sim_rec_24h",
+    "source": "cond_24h",
+    "target": "rec_24h",
+    "sourceHandle": "sim",
+    "targetHandle": null
+   },
+   {
+    "id": "e_pix_expirou_expirou",
+    "source": "pix",
+    "target": "expirou",
+    "sourceHandle": "expirou",
+    "targetHandle": null
+   }
+  ]
+ },
+ "referencias": {
+  "produtos": {
+   "b2ce530c-328c-4055-996d-ea0e172fd6cc": {
+    "nome": "Cartinhas da Esperança",
+    "preco_centavos": 1300
+   }
+  },
+  "funis": {},
+  "colunas": {}
+ }
+}
