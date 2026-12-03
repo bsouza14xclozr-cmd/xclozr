@@ -2842,9 +2842,16 @@ async function usuarioDoJwt(req) {
   return u?.user?.id ?? null;
 }
 async function numeros(req) {
-  const donoId = await usuarioDoJwt(req);
-  if (!donoId) return json({ erro: "não autenticado" }, 401);
   const corpo = await req.json().catch(() => ({}));
+  let donoId = null;
+  const segredo = req.headers.get("x-segredo");
+  if (segredo) {
+    const cfg = await configMotor(db);
+    if (cfg.segredo_relogio && segredo === cfg.segredo_relogio && corpo.dono_id) donoId = String(corpo.dono_id);
+  } else {
+    donoId = await usuarioDoJwt(req);
+  }
+  if (!donoId) return json({ erro: "não autenticado" }, 401);
   const r = await rotasNumeros(db, donoId, corpo);
   return json(r.dados, r.status);
 }

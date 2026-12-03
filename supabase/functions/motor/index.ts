@@ -203,9 +203,17 @@ async function usuarioDoJwt(req: Request) {
 }
 
 async function numeros(req: Request) {
-  const donoId = await usuarioDoJwt(req);
-  if (!donoId) return json({ erro: "não autenticado" }, 401);
   const corpo = await req.json().catch(() => ({}));
+  let donoId: string | null = null;
+  // chamada interna (pelo próprio banco, com o segredo do relógio)
+  const segredo = req.headers.get("x-segredo");
+  if (segredo) {
+    const cfg = await configMotor(db);
+    if (cfg.segredo_relogio && segredo === cfg.segredo_relogio && corpo.dono_id) donoId = String(corpo.dono_id);
+  } else {
+    donoId = await usuarioDoJwt(req);
+  }
+  if (!donoId) return json({ erro: "não autenticado" }, 401);
   const r = await rotasNumeros(db, donoId, corpo);
   return json(r.dados, r.status);
 }
