@@ -90,6 +90,8 @@ export interface Store {
 
 export interface Envio {
   enviar(c: Contato, s: Saida): Promise<void>;
+  /** true quando o contato está num número da API oficial da Meta */
+  ehOficial?(c: Contato): Promise<boolean>;
 }
 
 export type RespostaIA = { resposta: string; concluido: boolean } | { erro: string };
@@ -532,13 +534,27 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
         return { parar: true, finalizar: true };
       }
       await enviarTexto(ctx, c, preencher(cfg.texto || "Aqui está o seu Pix de {preco} 👇", c, { produto: cobrado.nome, preco: brl(cobrado.preco_centavos) }));
-      if (modoChave && cfg.botaoPix === false) {
+      if (modoChave && cfg.botaoPix === false && (await ctx.envio.ehOficial?.(c))) {
+        // API oficial: cartão de pedido com o botão "Copiar código Pix" (copia e cola montado com a chave e o valor)
+        await enviar(ctx, c, {
+          tipo: "botao_pix",
+          titulo: `💠 Pix de ${brl(cobrado.preco_centavos)}`,
+          texto: `${cobrado.nome} · valor: ${brl(cobrado.preco_centavos)}`,
+          chave: chaveWpp,
+          tipoChave: tipoDaChave(chaveWpp),
+          nome: String(cfg.nomeRecebedor || cobrado.nome).slice(0, 25),
+          rodape: "Depois de pagar, me manda o comprovante aqui 🙏",
+          valorCentavos: cobrado.preco_centavos,
+          esperaMs: 1200,
+        });
+        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __pediu_comprovante: "" } });
+      } else if (modoChave && cfg.botaoPix === false) {
         // só a chave escrita, numa mensagem sozinha (fácil de copiar). O botão do WhatsApp só aparece para quem tem o número salvo.
         await enviar(ctx, c, { tipo: "texto", texto: chaveWpp, esperaMs: 1200 });
         await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __pediu_comprovante: "" } });
       } else if (modoChave) {
         try {
-          await enviar(ctx, c, {
+          const saidaPix: Saida = {
             tipo: "botao_pix",
             titulo: `💠 Pix de ${brl(cobrado.preco_centavos)}`,
             texto: `${cobrado.nome} · valor: ${brl(cobrado.preco_centavos)}`,
@@ -548,10 +564,13 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
             rodape: "Depois de pagar, me manda o comprovante aqui 🙏",
             valorCentavos: cobrado.preco_centavos, // API oficial: vira um Pix copia e cola com valor e o botão "Copiar código Pix"
             esperaMs: 800,
-          });
+          };
+          await enviar(ctx, c, saidaPix);
+          const botaoGarantido = (saidaPix as { botaoGarantido?: boolean }).botaoGarantido === true;
           // o WhatsApp não mostra o botão em todo celular (e não avisa quando some): a chave vai escrita também
-          if (cfg.chaveEmTexto !== false) await enviar(ctx, c, { tipo: "texto", texto: `Se o botão não aparecer aí, a chave Pix (${NOME_TIPO_CHAVE[tipoDaChave(chaveWpp)]}) é:`, esperaMs: 1500 });
-          if (cfg.chaveEmTexto !== false) await enviar(ctx, c, { tipo: "texto", texto: chaveWpp, esperaMs: 900 });
+          // (menos na API oficial, onde o cartão de pedido sempre aparece)
+          if (cfg.chaveEmTexto !== false && !botaoGarantido) await enviar(ctx, c, { tipo: "texto", texto: `Se o botão não aparecer aí, a chave Pix (${NOME_TIPO_CHAVE[tipoDaChave(chaveWpp)]}) é:`, esperaMs: 1500 });
+          if (cfg.chaveEmTexto !== false && !botaoGarantido) await enviar(ctx, c, { tipo: "texto", texto: chaveWpp, esperaMs: 900 });
         } catch (e) {
           // botão não saiu: manda a chave escrita
           ctx.log?.(`botão de Pix do WhatsApp falhou, mandando a chave em texto: ${(e as Error).message}`);

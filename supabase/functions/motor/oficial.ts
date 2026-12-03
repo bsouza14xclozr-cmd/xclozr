@@ -223,7 +223,11 @@ export async function enviarOficial(cred: CredOficial, c: Contato, s: Saida) {
     const p = dadosDoPix(codigo);
     if (p) {
       const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, { titulo: s.titulo, texto: s.texto, codigo, rodape: s.rodape }, p));
-      if (r.ok) return String(r.dados?.messages?.[0]?.id ?? "");
+      if (r.ok) {
+        // avisa o motor que o botão oficial saiu (aqui ele sempre aparece): não precisa da chave repetida em texto
+        (s as { botaoGarantido?: boolean }).botaoGarantido = true;
+        return String(r.dados?.messages?.[0]?.id ?? "");
+      }
       console.error(`[oficial] botão Pix (chave) recusado, mandando em texto: ${erroMeta(r).message}`);
     }
   }

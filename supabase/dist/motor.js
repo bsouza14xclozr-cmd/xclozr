@@ -344,12 +344,25 @@ async function executarBloco(ctx, c, funil, n, ultimaMensagem) {
         return { parar: true, finalizar: true };
       }
       await enviarTexto(ctx, c, preencher(cfg.texto || "Aqui está o seu Pix de {preco} 👇", c, { produto: cobrado.nome, preco: brl(cobrado.preco_centavos) }));
-      if (modoChave && cfg.botaoPix === false) {
+      if (modoChave && cfg.botaoPix === false && await ctx.envio.ehOficial?.(c)) {
+        await enviar(ctx, c, {
+          tipo: "botao_pix",
+          titulo: `💠 Pix de ${brl(cobrado.preco_centavos)}`,
+          texto: `${cobrado.nome} · valor: ${brl(cobrado.preco_centavos)}`,
+          chave: chaveWpp,
+          tipoChave: tipoDaChave(chaveWpp),
+          nome: String(cfg.nomeRecebedor || cobrado.nome).slice(0, 25),
+          rodape: "Depois de pagar, me manda o comprovante aqui 🙏",
+          valorCentavos: cobrado.preco_centavos,
+          esperaMs: 1200
+        });
+        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __pediu_comprovante: "" } });
+      } else if (modoChave && cfg.botaoPix === false) {
         await enviar(ctx, c, { tipo: "texto", texto: chaveWpp, esperaMs: 1200 });
         await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __pediu_comprovante: "" } });
       } else if (modoChave) {
         try {
-          await enviar(ctx, c, {
+          const saidaPix = {
             tipo: "botao_pix",
             titulo: `💠 Pix de ${brl(cobrado.preco_centavos)}`,
             texto: `${cobrado.nome} · valor: ${brl(cobrado.preco_centavos)}`,
@@ -360,9 +373,11 @@ async function executarBloco(ctx, c, funil, n, ultimaMensagem) {
             valorCentavos: cobrado.preco_centavos,
             // API oficial: vira um Pix copia e cola com valor e o botão "Copiar código Pix"
             esperaMs: 800
-          });
-          if (cfg.chaveEmTexto !== false) await enviar(ctx, c, { tipo: "texto", texto: `Se o botão não aparecer aí, a chave Pix (${NOME_TIPO_CHAVE[tipoDaChave(chaveWpp)]}) é:`, esperaMs: 1500 });
-          if (cfg.chaveEmTexto !== false) await enviar(ctx, c, { tipo: "texto", texto: chaveWpp, esperaMs: 900 });
+          };
+          await enviar(ctx, c, saidaPix);
+          const botaoGarantido = saidaPix.botaoGarantido === true;
+          if (cfg.chaveEmTexto !== false && !botaoGarantido) await enviar(ctx, c, { tipo: "texto", texto: `Se o botão não aparecer aí, a chave Pix (${NOME_TIPO_CHAVE[tipoDaChave(chaveWpp)]}) é:`, esperaMs: 1500 });
+          if (cfg.chaveEmTexto !== false && !botaoGarantido) await enviar(ctx, c, { tipo: "texto", texto: chaveWpp, esperaMs: 900 });
         } catch (e) {
           ctx.log?.(`botão de Pix do WhatsApp falhou, mandando a chave em texto: ${e.message}`);
           await enviar(ctx, c, { tipo: "texto", texto: `Chave Pix (${NOME_TIPO_CHAVE[tipoDaChave(chaveWpp)]}) para pagar *${brl(cobrado.preco_centavos)}* 👇`, esperaMs: 800 });
@@ -1388,7 +1403,10 @@ async function enviarOficial(cred, c, s) {
     const p = dadosDoPix(codigo);
     if (p) {
       const r2 = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, { titulo: s.titulo, texto: s.texto, codigo, rodape: s.rodape }, p));
-      if (r2.ok) return String(r2.dados?.messages?.[0]?.id ?? "");
+      if (r2.ok) {
+        s.botaoGarantido = true;
+        return String(r2.dados?.messages?.[0]?.id ?? "");
+      }
       console.error(`[oficial] botão Pix (chave) recusado, mandando em texto: ${erroMeta(r2).message}`);
     }
   }
@@ -1582,6 +1600,10 @@ function criarEnvio(db2, cfg) {
   const evolution2 = criarEnvioEvolution(db2, cfg);
   let gasto = 0;
   return {
+    async ehOficial(c) {
+      const { data: numero } = await db2.from("numeros").select("provedor").eq("id", c.numero_id ?? "").maybeSingle();
+      return numero?.provedor === "oficial";
+    },
     async enviar(c, s) {
       const { data: numero } = await db2.from("numeros").select("provedor").eq("id", c.numero_id ?? "").maybeSingle();
       if (numero?.provedor !== "oficial") return evolution2.enviar(c, s);

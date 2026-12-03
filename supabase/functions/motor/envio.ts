@@ -116,6 +116,10 @@ export function criarEnvio(db: SupabaseClient, cfg: Record<string, string>): Env
   const evolution = criarEnvioEvolution(db, cfg);
   let gasto = 0;
   return {
+    async ehOficial(c: Contato & { numero_id?: string | null }) {
+      const { data: numero } = await db.from("numeros").select("provedor").eq("id", c.numero_id ?? "").maybeSingle();
+      return (numero as { provedor?: string } | null)?.provedor === "oficial";
+    },
     async enviar(c: Contato & { numero_id?: string | null }, s: Saida) {
       const { data: numero } = await db.from("numeros").select("provedor").eq("id", c.numero_id ?? "").maybeSingle();
       if ((numero as { provedor?: string } | null)?.provedor !== "oficial") return evolution.enviar(c, s);
