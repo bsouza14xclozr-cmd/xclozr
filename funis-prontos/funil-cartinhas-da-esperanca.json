@@ -55,12 +55,22 @@
       "itens": [
        {
         "tipo": "espera",
-        "segundos": 6,
+        "segundos": 5,
         "digitando": true
        },
        {
-        "tipo": "video",
-        "url": "https://xclozr.vercel.app/funis/cartinhas/demo.mp4",
+        "tipo": "imagem",
+        "url": "https://xclozr.vercel.app/funis/cartinhas/01-capa.jpg",
+        "legenda": ""
+       },
+       {
+        "tipo": "espera",
+        "segundos": 2,
+        "digitando": true
+       },
+       {
+        "tipo": "imagem",
+        "url": "https://xclozr.vercel.app/funis/cartinhas/02-cartinhas.jpg",
         "legenda": ""
        },
        {

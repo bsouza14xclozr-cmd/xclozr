@@ -117,7 +117,16 @@ nodes = [
     bloco(
         "como_funciona",
         "mensagem",
-        {"itens": [esp(6), {"tipo": "video", "url": f"{URL}/demo.mp4", "legenda": ""}, esp(4), txt(M02)]},
+        {
+            "itens": [
+                esp(5),
+                {"tipo": "imagem", "url": f"{URL}/01-capa.jpg", "legenda": ""},
+                esp(2),
+                {"tipo": "imagem", "url": f"{URL}/02-cartinhas.jpg", "legenda": ""},
+                esp(4),
+                txt(M02),
+            ]
+        },
         760,
         200,
     ),
