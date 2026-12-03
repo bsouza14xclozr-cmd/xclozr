@@ -2,16 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { COLUNAS_PADRAO, type CampoPersonalizado, type Coluna, type Contato, type Etiqueta, type PatchContato } from "./tipos";
+import { COLUNAS_PADRAO, type CampoPersonalizado, type Coluna, type Contato, type Etiqueta, type OpcaoFiltro, type PatchContato } from "./tipos";
 
 const CAMPOS_CONTATO =
-  "id, telefone, nome, etiquetas, campos, kanban_coluna_id, notas, robo_ativo, criado_em, ultima_msg_em, anuncio:anuncios(nome)";
+  "id, telefone, nome, etiquetas, campos, kanban_coluna_id, notas, robo_ativo, criado_em, ultima_msg_em, numero_id, funil_id, variante, anuncio:anuncios(nome)";
 
-type LinhaContato = Omit<Contato, "anuncio_nome" | "total_pago_centavos" | "pix_pendente"> & {
+type LinhaContato = Omit<Contato, "anuncio_nome" | "total_pago_centavos" | "pix_pendente" | "produtos_pix" | "produtos_pagos"> & {
   anuncio?: { nome: string } | { nome: string }[] | null;
 };
 
-function montar(l: LinhaContato, pagos: Map<string, number>, pendentes: Set<string>): Contato {
+type Prod = { pix: Map<string, Set<string>>; pagos: Map<string, Set<string>> };
+
+function montar(l: LinhaContato, pagos: Map<string, number>, pendentes: Set<string>, prod?: Prod): Contato {
   const an = Array.isArray(l.anuncio) ? l.anuncio[0] : l.anuncio;
   return {
     id: l.id,
@@ -27,6 +29,11 @@ function montar(l: LinhaContato, pagos: Map<string, number>, pendentes: Set<stri
     anuncio_nome: an?.nome ?? null,
     total_pago_centavos: pagos.get(l.id) ?? 0,
     pix_pendente: pendentes.has(l.id),
+    numero_id: l.numero_id ?? null,
+    funil_id: l.funil_id ?? null,
+    variante: l.variante ?? null,
+    produtos_pix: [...(prod?.pix.get(l.id) ?? [])],
+    produtos_pagos: [...(prod?.pagos.get(l.id) ?? [])],
   };
 }
 
@@ -44,6 +51,10 @@ export function useCrm() {
   const [aoVivo, setAoVivo] = useState(false);
   const pagosRef = useRef(new Map<string, number>());
   const pendentesRef = useRef(new Set<string>());
+  const prodRef = useRef<Prod>({ pix: new Map(), pagos: new Map() });
+  const [produtos, setProdutos] = useState<OpcaoFiltro[]>([]);
+  const [funis, setFunis] = useState<OpcaoFiltro[]>([]);
+  const [instancias, setInstancias] = useState<OpcaoFiltro[]>([]);
 
   const carregar = useCallback(async () => {
     const supabase = createClient();
@@ -52,11 +63,14 @@ export function useCrm() {
       await supabase.from("kanban_colunas").insert(COLUNAS_PADRAO);
       col = await supabase.from("kanban_colunas").select("id, nome, cor, ordem, evento").order("ordem");
     }
-    const [et, ca, co, pg] = await Promise.all([
+    const [et, ca, co, pg, pr, fu, nu] = await Promise.all([
       supabase.from("etiquetas").select("id, nome, cor").order("nome"),
       supabase.from("campos_personalizados").select("id, chave, rotulo, tipo").order("criado_em"),
       supabase.from("contatos").select(CAMPOS_CONTATO).eq("simulacao", false).order("ultima_msg_em", { ascending: false, nullsFirst: false }).limit(1000),
-      supabase.from("pagamentos").select("contato_id, valor_centavos, status").eq("simulacao", false),
+      supabase.from("pagamentos").select("contato_id, valor_centavos, status, produto_id").eq("simulacao", false),
+      supabase.from("produtos").select("id, nome").order("criado_em", { ascending: false }),
+      supabase.from("funis").select("id, nome").order("atualizado_em", { ascending: false }),
+      supabase.from("numeros").select("id, nome, telefone").order("criado_em"),
     ]);
     if (col.error || co.error) {
       setErro("Não consegui carregar o CRM.");
@@ -65,16 +79,28 @@ export function useCrm() {
     }
     const pagos = new Map<string, number>();
     const pendentes = new Set<string>();
+    const prod: Prod = { pix: new Map(), pagos: new Map() };
+    const add = (m: Map<string, Set<string>>, c: string, p: string | null) => {
+      if (!p) return;
+      if (!m.has(c)) m.set(c, new Set());
+      m.get(c)!.add(p);
+    };
     for (const p of pg.data ?? []) {
       if (p.status === "pago") pagos.set(p.contato_id, (pagos.get(p.contato_id) ?? 0) + p.valor_centavos);
       if (p.status === "pendente") pendentes.add(p.contato_id);
+      add(prod.pix, p.contato_id, p.produto_id);
+      if (p.status === "pago") add(prod.pagos, p.contato_id, p.produto_id);
     }
+    prodRef.current = prod;
+    setProdutos((pr.data ?? []) as OpcaoFiltro[]);
+    setFunis((fu.data ?? []) as OpcaoFiltro[]);
+    setInstancias(((nu.data ?? []) as { id: string; nome: string | null; telefone: string | null }[]).map((n) => ({ id: n.id, nome: n.nome || n.telefone || "Número" })));
     pagosRef.current = pagos;
     pendentesRef.current = pendentes;
     setColunas((col.data ?? []) as Coluna[]);
     setEtiquetas((et.data ?? []) as Etiqueta[]);
     setCampos((ca.data ?? []) as CampoPersonalizado[]);
-    setContatos(((co.data ?? []) as unknown as LinhaContato[]).map((l) => montar(l, pagos, pendentes)));
+    setContatos(((co.data ?? []) as unknown as LinhaContato[]).map((l) => montar(l, pagos, pendentes, prod)));
     setCarregando(false);
   }, []);
 
@@ -94,7 +120,7 @@ export function useCrm() {
         if (linha.simulacao) return;
         setContatos((cs) => {
           const antigo = cs.find((c) => c.id === linha.id);
-          const novo = montar(linha, pagosRef.current, pendentesRef.current);
+          const novo = montar(linha, pagosRef.current, pendentesRef.current, prodRef.current);
           if (antigo) novo.anuncio_nome = antigo.anuncio_nome;
           return antigo ? cs.map((c) => (c.id === linha.id ? novo : c)) : [novo, ...cs];
         });
@@ -207,6 +233,9 @@ export function useCrm() {
     aoVivo,
     atualizarContato,
     removerContato,
+    produtos,
+    funis,
+    instancias,
     salvarColuna,
     apagarColuna,
     reordenarColunas,

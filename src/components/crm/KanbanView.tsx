@@ -9,7 +9,7 @@ import {
   type Contato,
 } from "@/lib/crm/tipos";
 import type { Crm } from "@/lib/crm/useCrm";
-import { AbasCrm, EtiquetaChip, inputCls } from "./comum";
+import { AbasCrm, EtiquetaChip, FILTRO_ORIGEM_VAZIO, FiltrosOrigem, inputCls, passaOrigem, type FiltroOrigem } from "./comum";
 import { excluirLeads } from "./AcoesContato";
 import { FichaContato } from "./FichaContato";
 
@@ -24,6 +24,9 @@ type DadosKanban = Pick<
   | "aoVivo"
   | "atualizarContato"
   | "removerContato"
+  | "produtos"
+  | "funis"
+  | "instancias"
 >;
 
 function Cartao({
@@ -120,6 +123,8 @@ export function KanbanView({ crm }: { crm: DadosKanban }) {
   const [sobre, setSobre] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
   const [filtroEtiqueta, setFiltroEtiqueta] = useState("");
+  const [origem, setOrigem] = useState<FiltroOrigem>(FILTRO_ORIGEM_VAZIO);
+  const idsInstancias = useMemo(() => crm.instancias.map((i) => i.id), [crm.instancias]);
   const [selecionando, setSelecionando] = useState(false);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [excluindo, setExcluindo] = useState(false);
@@ -169,9 +174,10 @@ export function KanbanView({ crm }: { crm: DadosKanban }) {
         (!b ||
           nomeContato(c).toLowerCase().includes(b) ||
           c.telefone.includes(b.replace(/\D/g, "") || "§")) &&
-        (!filtroEtiqueta || c.etiquetas.includes(filtroEtiqueta)),
+        (!filtroEtiqueta || c.etiquetas.includes(filtroEtiqueta)) &&
+        passaOrigem(c, origem, idsInstancias),
     );
-  }, [crm.contatos, busca, filtroEtiqueta]);
+  }, [crm.contatos, busca, filtroEtiqueta, origem, idsInstancias]);
 
   const semColuna = filtrados.filter(
     (c) =>
@@ -260,6 +266,7 @@ export function KanbanView({ crm }: { crm: DadosKanban }) {
             </option>
           ))}
         </select>
+        <FiltrosOrigem opcoes={crm} valor={origem} onChange={setOrigem} />
         {!selecionando && (
           <button
             type="button"

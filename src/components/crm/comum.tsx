@@ -70,3 +70,73 @@ export function AbasCrm({ atual, aoVivo }: { atual: "kanban" | "contatos" | "con
     </div>
   );
 }
+
+/* -------- filtros por produto, funil e instância (Contatos e Kanban) -------- */
+export type FiltroOrigem = { produto: string; funil: string; instancia: string };
+export const FILTRO_ORIGEM_VAZIO: FiltroOrigem = { produto: "", funil: "", instancia: "" };
+
+type OpcoesOrigem = {
+  produtos: { id: string; nome: string }[];
+  funis: { id: string; nome: string }[];
+  instancias: { id: string; nome: string }[];
+};
+
+/** O contato passa no filtro? (com "só quem pagou", o produto conta só se foi pago) */
+export function passaOrigem(
+  c: { produtos_pix: string[]; produtos_pagos: string[]; funil_id: string | null; variante: string | null; numero_id: string | null },
+  f: FiltroOrigem,
+  instanciasExistentes: string[],
+  soPagos = false,
+) {
+  if (f.produto && !(soPagos ? c.produtos_pagos : c.produtos_pix).includes(f.produto)) return false;
+  if (f.funil && c.funil_id !== f.funil && c.variante !== f.funil) return false;
+  if (f.instancia === "_sem") return !c.numero_id || !instanciasExistentes.includes(c.numero_id);
+  if (f.instancia && c.numero_id !== f.instancia) return false;
+  return true;
+}
+
+export function FiltrosOrigem({ opcoes, valor, onChange }: { opcoes: OpcoesOrigem; valor: FiltroOrigem; onChange: (v: FiltroOrigem) => void }) {
+  const cls = `${inputCls} max-w-[210px]`;
+  return (
+    <>
+      <label htmlFor="f-produto" className="sr-only">
+        Produto
+      </label>
+      <select id="f-produto" className={cls} value={valor.produto} onChange={(e) => onChange({ ...valor, produto: e.target.value })}>
+        <option value="">📦 Todos os produtos</option>
+        {opcoes.produtos.map((p) => (
+          <option key={p.id} value={p.id}>
+            📦 {p.nome}
+          </option>
+        ))}
+      </select>
+      <label htmlFor="f-funil" className="sr-only">
+        Funil
+      </label>
+      <select id="f-funil" className={cls} value={valor.funil} onChange={(e) => onChange({ ...valor, funil: e.target.value })}>
+        <option value="">🧭 Todos os funis</option>
+        {opcoes.funis.map((f) => (
+          <option key={f.id} value={f.id}>
+            🧭 {f.nome}
+          </option>
+        ))}
+      </select>
+      {opcoes.instancias.length > 0 && (
+        <>
+          <label htmlFor="f-instancia" className="sr-only">
+            Instância
+          </label>
+          <select id="f-instancia" className={cls} value={valor.instancia} onChange={(e) => onChange({ ...valor, instancia: e.target.value })}>
+            <option value="">📱 Todas as instâncias</option>
+            {opcoes.instancias.map((n) => (
+              <option key={n.id} value={n.id}>
+                📱 {n.nome}
+              </option>
+            ))}
+            <option value="_sem">📱 Número removido</option>
+          </select>
+        </>
+      )}
+    </>
+  );
+}

@@ -4,10 +4,13 @@ import { useMemo, useState } from "react";
 import { brl } from "@/lib/dinheiro";
 import { formatarTelefone, nomeContato, tempoRelativo } from "@/lib/crm/tipos";
 import type { Crm } from "@/lib/crm/useCrm";
-import { AbasCrm, EtiquetaChip, inputCls } from "./comum";
+import { AbasCrm, EtiquetaChip, FILTRO_ORIGEM_VAZIO, FiltrosOrigem, inputCls, passaOrigem, type FiltroOrigem } from "./comum";
 import { FichaContato } from "./FichaContato";
 
-type DadosContatos = Pick<Crm, "colunas" | "etiquetas" | "campos" | "contatos" | "carregando" | "erro" | "aoVivo" | "atualizarContato" | "removerContato">;
+type DadosContatos = Pick<
+  Crm,
+  "colunas" | "etiquetas" | "campos" | "contatos" | "carregando" | "erro" | "aoVivo" | "atualizarContato" | "removerContato" | "produtos" | "funis" | "instancias"
+>;
 
 export function ContatosView({ crm }: { crm: DadosContatos }) {
   const [aberto, setAberto] = useState<string | null>(null);
@@ -15,7 +18,9 @@ export function ContatosView({ crm }: { crm: DadosContatos }) {
   const [etiqueta, setEtiqueta] = useState("");
   const [coluna, setColuna] = useState("");
   const [compra, setCompra] = useState<"" | "comprou" | "nao" | "pendente">("");
+  const [origem, setOrigem] = useState<FiltroOrigem>(FILTRO_ORIGEM_VAZIO);
 
+  const ids = useMemo(() => crm.instancias.map((i) => i.id), [crm.instancias]);
   const lista = useMemo(() => {
     const b = busca.trim().toLowerCase();
     const digitos = b.replace(/\D/g, "");
@@ -24,9 +29,10 @@ export function ContatosView({ crm }: { crm: DadosContatos }) {
         (!b || nomeContato(c).toLowerCase().includes(b) || (digitos && c.telefone.includes(digitos)) || Object.values(c.campos).some((v) => String(v).toLowerCase().includes(b))) &&
         (!etiqueta || c.etiquetas.includes(etiqueta)) &&
         (!coluna || c.kanban_coluna_id === coluna) &&
-        (!compra || (compra === "comprou" ? c.total_pago_centavos > 0 : compra === "nao" ? c.total_pago_centavos === 0 : c.pix_pendente)),
+        (!compra || (compra === "comprou" ? c.total_pago_centavos > 0 : compra === "nao" ? c.total_pago_centavos === 0 : c.pix_pendente)) &&
+        passaOrigem(c, origem, ids, compra === "comprou"),
     );
-  }, [crm.contatos, busca, etiqueta, coluna, compra]);
+  }, [crm.contatos, busca, etiqueta, coluna, compra, origem, ids]);
 
   const contatoAberto = crm.contatos.find((c) => c.id === aberto) ?? null;
   const nomeColuna = (id: string | null) => crm.colunas.find((k) => k.id === id);
@@ -76,6 +82,7 @@ export function ContatosView({ crm }: { crm: DadosContatos }) {
           <option value="nao">Ainda não compraram</option>
           <option value="pendente">Com Pix pendente</option>
         </select>
+        <FiltrosOrigem opcoes={crm} valor={origem} onChange={setOrigem} />
       </div>
 
       {crm.erro && <p className="text-sm text-vermelho">{crm.erro}</p>}

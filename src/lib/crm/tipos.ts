@@ -29,7 +29,16 @@ export type Contato = {
   anuncio_nome: string | null;
   total_pago_centavos: number;
   pix_pendente: boolean;
+  numero_id: string | null;
+  funil_id: string | null;
+  /** funil sorteado no teste A/B (se participou) */
+  variante: string | null;
+  /** produtos em que gerou Pix (qualquer status) e produtos que pagou */
+  produtos_pix: string[];
+  produtos_pagos: string[];
 };
+
+export type OpcaoFiltro = { id: string; nome: string };
 
 export type PatchContato = Partial<Pick<Contato, "nome" | "etiquetas" | "campos" | "kanban_coluna_id" | "notas" | "robo_ativo">>;
 
