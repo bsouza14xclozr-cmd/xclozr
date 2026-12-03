@@ -112,7 +112,7 @@ def bloco(id_, tipo, config, x, y):
 
 
 nodes = [
-    bloco("inicio", "inicio", {"atendenteIA": True}, 80, 200),
+    bloco("inicio", "inicio", {"atendenteIA": False}, 80, 200),
     bloco("boas_vindas", "mensagem", {"itens": [esp(4), txt(M01)]}, 420, 200),
     bloco(
         "como_funciona",

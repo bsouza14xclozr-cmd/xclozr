@@ -14,7 +14,7 @@
     "data": {
      "tipo": "inicio",
      "config": {
-      "atendenteIA": true
+      "atendenteIA": false
      }
     }
    },
