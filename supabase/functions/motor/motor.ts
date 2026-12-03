@@ -152,6 +152,14 @@ export function aceitou(texto: string, extras: string[] = []) {
   return contemAlguma(t, [...ACEITES, ...extras.map(semRepeticao)]);
 }
 
+/** "eu quero", "quero sim, pode gerar", "manda o pix" → compra direta; "quero a placa pra foto" (fala de outra coisa) → não. */
+export function pedidoCurtoDeCompra(texto: string) {
+  const t = semRepeticao(texto).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  if (!t) return false;
+  if (/\b(pix|kit|comprar|compro|garantir|pagar|pagamento|gera|gerar|manda|mande|pode)\b/.test(t)) return true;
+  return t.split(" ").length <= 4;
+}
+
 /** "amém", "🙏", "glória", "obrigado", "isso", "." … → reação, não pergunta nem compra. */
 export function ehReacao(texto: string) {
   const t = normalizar(texto).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
@@ -843,7 +851,16 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
       const pergunta = querInformacao(texto);
       // Atendente IA na 1ª mensagem: a do anúncio vem pronta ("Quero o caderno fácil"), então a IA sempre explica antes de oferecer o Pix
       const primeiraDoAtendente = Boolean(ag.atendente) && ag.tentativas === 0 && Boolean(ctx.ia);
-      if (!primeiraDoAtendente && !negou(texto) && !pergunta && (contemAlguma(texto, palavras(cfg.palavrasCompra)) || contemAlguma(semRepeticao(texto), palavras(cfg.palavrasCompra)))) return seguir("comprar");
+      const temIA = Boolean((cfg.iaLigada || ag.atendente) && ctx.ia);
+      if (
+        !primeiraDoAtendente &&
+        !negou(texto) &&
+        !pergunta &&
+        (contemAlguma(texto, palavras(cfg.palavrasCompra)) || contemAlguma(semRepeticao(texto), palavras(cfg.palavrasCompra))) &&
+        // com IA, frase longa com "quero" pode ser outra coisa ("quero a placa para tirar foto"): a IA decide
+        (!temIA || pedidoCurtoDeCompra(texto))
+      )
+        return seguir("comprar");
       const obj = ((cfg.objecoes ?? []) as { palavras: string; resposta: string }[]).find((o) => contemAlguma(texto, palavras(o.palavras)));
       // com o Atendente IA, a IA responde (as respostas prontas por palavra-chave erravam o contexto)
       if (obj?.resposta && !ag.atendente) return repetir(obj.resposta);

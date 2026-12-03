@@ -31,6 +31,12 @@ function aceitou(texto, extras = []) {
   if (!t || t.split(" ").length > 12) return false;
   return contemAlguma(t, [...ACEITES, ...extras.map(semRepeticao)]);
 }
+function pedidoCurtoDeCompra(texto) {
+  const t = semRepeticao(texto).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  if (!t) return false;
+  if (/\b(pix|kit|comprar|compro|garantir|pagar|pagamento|gera|gerar|manda|mande|pode)\b/.test(t)) return true;
+  return t.split(" ").length <= 4;
+}
 function ehReacao(texto) {
   const t = normalizar(texto).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
   if (!t) return true;
@@ -613,7 +619,10 @@ ${lista}`);
     case "objecoes": {
       const pergunta = querInformacao(texto);
       const primeiraDoAtendente = Boolean(ag.atendente) && ag.tentativas === 0 && Boolean(ctx.ia);
-      if (!primeiraDoAtendente && !negou(texto) && !pergunta && (contemAlguma(texto, palavras(cfg.palavrasCompra)) || contemAlguma(semRepeticao(texto), palavras(cfg.palavrasCompra)))) return seguir("comprar");
+      const temIA = Boolean((cfg.iaLigada || ag.atendente) && ctx.ia);
+      if (!primeiraDoAtendente && !negou(texto) && !pergunta && (contemAlguma(texto, palavras(cfg.palavrasCompra)) || contemAlguma(semRepeticao(texto), palavras(cfg.palavrasCompra))) && // com IA, frase longa com "quero" pode ser outra coisa ("quero a placa para tirar foto"): a IA decide
+      (!temIA || pedidoCurtoDeCompra(texto)))
+        return seguir("comprar");
       const obj = (cfg.objecoes ?? []).find((o) => contemAlguma(texto, palavras(o.palavras)));
       if (obj?.resposta && !ag.atendente) return repetir(obj.resposta);
       const reacao = !(ag.atendente && ctx.ia) && ehReacao(texto);
@@ -3023,7 +3032,17 @@ async function enviarManual(req) {
     const valor = Math.max(0, Math.round(Number(corpo.valor_centavos ?? produtoEntregue.preco_centavos)));
     const { data: pg } = await db.from("pagamentos").insert({ dono_id: donoId, contato_id: contato.id, produto_id: produtoEntregue.id, tipo: "principal", valor_centavos: valor, taxa_centavos: 0, status: "pendente", gateway: "manual", simulacao: false }).select("id").single();
     if (pg) await db.from("pagamentos").update({ status: "pago", pago_em: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", pg.id);
-    if (!contato.etiquetas.includes("comprou")) patch2.etiquetas = [...contato.etiquetas, "comprou"];
+    let tagCompra = "comprou";
+    const { data: fct } = await db.from("contatos").select("funil_id").eq("id", contato.id).maybeSingle();
+    if (fct?.funil_id) {
+      const { data: fu } = await db.from("funis").select("grafo").eq("id", fct.funil_id).maybeSingle();
+      for (const n of fu?.grafo?.nodes ?? []) {
+        for (const a of n?.data?.tipo === "acao" ? n.data.config?.acoes ?? [] : []) {
+          if (a.tipo === "etiqueta_add" && /^comprou/i.test(String(a.valor))) tagCompra = String(a.valor);
+        }
+      }
+    }
+    patch2.etiquetas = [.../* @__PURE__ */ new Set([...contato.etiquetas.filter((e) => e !== "pix-pendente" && e !== "pix-expirado"), tagCompra])];
     await db.from("pagamentos").update({ status: "expirado" }).eq("contato_id", contato.id).eq("status", "pendente").neq("id", pg?.id ?? "");
     await ctxPara(donoId, false, cfg).store.cancelarAgendamentos(contato);
     Object.assign(patch2, { pix_ativo: null, aguardando: null, finalizado: true });

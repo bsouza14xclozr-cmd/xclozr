@@ -479,7 +479,18 @@ async function enviarManual(req: Request) {
       .select("id")
       .single();
     if (pg) await db.from("pagamentos").update({ status: "pago", pago_em: new Date().toISOString() }).eq("id", pg.id); // dispara a notificação de venda
-    if (!contato.etiquetas.includes("comprou")) patch.etiquetas = [...contato.etiquetas, "comprou"];
+    // mesma etiqueta de comprador que o funil do contato usa (ex.: "comprou-prova-biblica"); sem funil, "comprou"
+    let tagCompra = "comprou";
+    const { data: fct } = await db.from("contatos").select("funil_id").eq("id", contato.id).maybeSingle();
+    if (fct?.funil_id) {
+      const { data: fu } = await db.from("funis").select("grafo").eq("id", fct.funil_id).maybeSingle();
+      for (const n of ((fu?.grafo as { nodes?: any[] } | null)?.nodes ?? []) as any[]) {
+        for (const a of (n?.data?.tipo === "acao" ? n.data.config?.acoes ?? [] : []) as { tipo: string; valor: string }[]) {
+          if (a.tipo === "etiqueta_add" && /^comprou/i.test(String(a.valor))) tagCompra = String(a.valor);
+        }
+      }
+    }
+    patch.etiquetas = [...new Set([...contato.etiquetas.filter((e) => e !== "pix-pendente" && e !== "pix-expirado"), tagCompra])];
     // pagou por fora: encerra a cobrança automática (Pix aberto e lembretes)
     await db.from("pagamentos").update({ status: "expirado" }).eq("contato_id", contato.id).eq("status", "pendente").neq("id", pg?.id ?? "");
     await ctxPara(donoId, false, cfg).store.cancelarAgendamentos(contato);
