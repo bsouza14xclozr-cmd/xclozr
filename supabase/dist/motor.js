@@ -2330,9 +2330,12 @@ async function conferirComprovante(d, donoId, c, dados) {
     }
   }
   let chave = "";
+  let recebedor = "";
   if (c.pix_ativo && c.funil_id) {
     const funil = await ctx.store.funil(c.pix_ativo.funil_id);
-    chave = String(funil?.grafo.nodes.find((n) => n.id === c.pix_ativo.bloco)?.data.config?.chaveWhatsApp ?? "");
+    const cfgPix = funil?.grafo.nodes.find((n) => n.id === c.pix_ativo.bloco)?.data.config;
+    chave = String(cfgPix?.chaveWhatsApp ?? "");
+    recebedor = String(cfgPix?.nomeRecebedor ?? "");
   }
   let esperados = pg ? [pg.valor_centavos] : [];
   if (!pg) {
@@ -2344,7 +2347,7 @@ async function conferirComprovante(d, donoId, c, dados) {
     const { data: u } = await d.db.from("pagamentos").select("id").eq("dono_id", donoId).eq("gateway", "chave").eq("gateway_id", leitura.id_transacao).limit(1);
     usado = Boolean(u?.length);
   }
-  const problemas = problemasDoComprovante(leitura, { esperados, chave, usado, agora: /* @__PURE__ */ new Date() });
+  const problemas = problemasDoComprovante(leitura, { esperados, chave, recebedor, usado, agora: /* @__PURE__ */ new Date() });
   if (!problemas.length) return registrarPago(d, ctx, donoId, c, "chave", leitura.id_transacao, leitura.valor_centavos);
   if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro e te respondo, tá?");
   await ctx.store.avisarDono(
@@ -2353,6 +2356,19 @@ async function conferirComprovante(d, donoId, c, dados) {
   );
 }
 var limpa = (t) => t.toLowerCase().replace(/[^a-z0-9@.]/g, "");
+var PREPOSICOES = /* @__PURE__ */ new Set(["de", "da", "do", "das", "dos", "e"]);
+var partesNome = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z* ]/g, " ").split(/\s+/).filter((x) => x && !PREPOSICOES.has(x));
+function nomeBate(lido, esperado) {
+  const a = partesNome(lido);
+  const b = partesNome(esperado);
+  if (!a.length || !b.length) return true;
+  if (a[0].replace(/\*/g, "") !== b[0]) return false;
+  return a.slice(1).some((x) => {
+    const base2 = x.replace(/\*+$/, "").replace(/\.$/, "");
+    if (!base2) return true;
+    return b.slice(1).some((y) => y === base2 || base2.length === 1 && y.startsWith(base2) || x.includes("*") && y.startsWith(base2));
+  }) || a.length === 1;
+}
 function problemasDoComprovante(l, o) {
   const p = [];
   if (l.suspeito) p.push(`parece editado ou incompleto${l.motivo ? ` (${l.motivo})` : ""}`);
@@ -2371,6 +2387,7 @@ function problemasDoComprovante(l, o) {
     const bate = a === b || soDig(a).length >= 8 && soDig(a) === soDig(b);
     if (!bate) p.push(`chave de destino (${l.recebedor_chave}) não é a sua`);
   }
+  if (o.recebedor && l.recebedor_nome && !nomeBate(l.recebedor_nome, o.recebedor)) p.push(`recebedor (${l.recebedor_nome}) não é ${o.recebedor}`);
   if (o.usado) p.push("esse comprovante já foi usado em outra compra");
   return p;
 }

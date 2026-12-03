@@ -1,7 +1,7 @@
 """Gera o funil "Cartinhas da Esperança" no formato de exportação do XClozr.
 
 Segue a estrutura que o usuário definiu (03/12/2026): boas-vindas → como funciona (vídeo) → oferta → dúvidas/intenção
-→ Pix copia e cola com confirmação automática (sem pedir comprovante) → lembretes em 15 min e 3 h → entrega do PDF → pós-venda.
+→ Pix pela chave e-mail (o cliente manda o comprovante e a IA confere nome, valor e chave) → lembretes em 15 min e 3 h → entrega do PDF → pós-venda.
 """
 import json
 
@@ -37,8 +37,8 @@ M03 = (
 M04 = (
     "Que bom! ❤️ Vamos garantir suas Cartinhas da Esperança!\n\n"
     f"O valor é de apenas {PRECO}.\n\n"
-    "Para realizar o pagamento, você pode utilizar o PIX abaixo 👇\n\n"
-    "Após o pagamento, a confirmação acontece automaticamente e eu envio seu PDF aqui mesmo! 🥰\n\n"
+    "Para realizar o pagamento, faça o PIX para a chave abaixo 👇\n\n"
+    "Depois é só me mandar o comprovante aqui, que eu confiro e já te envio seu PDF! 🥰\n\n"
     "Qualquer dificuldade, pode me chamar!"
 )
 M05 = (
@@ -53,11 +53,11 @@ M06 = (
     "Que essas cartinhas possam tocar muitos corações!\n\n"
     "Muito obrigado por fazer parte disso! ❤️"
 )
-LEMBRETE_1 = "Oi! 💛 Vi que você iniciou o pedido das Cartinhas da Esperança.\n\nConseguiu realizar o PIX?\n\nSe teve alguma dificuldade, posso te ajudar! 😊"
+LEMBRETE_1 = "Oi! 💛 Vi que você iniciou o pedido das Cartinhas da Esperança.\n\nConseguiu realizar o PIX? Se já pagou, é só me mandar o comprovante aqui.\n\nSe teve alguma dificuldade, posso te ajudar! 😊"
 LEMBRETE_2 = (
     "Passando para saber se ainda deseja receber suas cartinhas. ❤️\n\n"
     "O arquivo completo com os 54 modelos continua disponível por R$ 10.\n\n"
-    "Se quiser continuar, posso gerar um novo PIX para você! 💛"
+    "Se quiser continuar, é só fazer o PIX na chave aí em cima e me mandar o comprovante! 💛"
 )
 
 # respostas prontas para as dúvidas (a IA usa estas e responde as outras pelo conhecimento abaixo)
@@ -69,7 +69,7 @@ OBJECOES = [
     ("impressora, não tenho impressora, nao tenho impressora, sem impressora",
      "Não precisa ter impressora em casa! ❤️\n\nVocê pode baixar o arquivo PDF e levar até uma papelaria ou gráfica para imprimir."),
     ("na hora, recebe na hora, quando chega, demora, quanto tempo, prazo",
-     "Sim! Assim que o pagamento for confirmado, o sistema envia seu PDF automaticamente aqui pelo WhatsApp. 💛"),
+     "Sim! Assim que você me mandar o comprovante do PIX, eu confiro e envio seu PDF aqui pelo WhatsApp. 💛"),
     ("é só, so 10, só 10, só r$, preço, preco, valor, quanto custa, quanto é",
      f"Isso mesmo! 💛 São só {PRECO} pelos 54 modelos, em PDF pronto para imprimir. Quer garantir o seu? 🥰"),
     ("vou pensar, depois, mais tarde, agora não, agora nao, outra hora",
@@ -82,8 +82,8 @@ CONHECIMENTO = f"""PRODUTO: Cartinhas da Esperança — arquivo digital em PDF c
 
 COMO USAR: imprime em folha A4, recorta as cartinhas e coloca em uma cestinha ou recipiente; cada pessoa retira uma mensagem e recebe uma palavra especial naquele momento. Dá para usar em casa, na igreja, em encontros ou presentear pessoas queridas.
 IMPRESSÃO: não precisa ter impressora em casa: dá para levar o PDF numa papelaria ou gráfica. Pode guardar o arquivo e imprimir de novo sempre que precisar.
-ENTREGA: digital, o PDF chega automaticamente aqui no WhatsApp assim que o pagamento é confirmado. Não é físico e não vai pelo correio.
-PAGAMENTO: só Pix copia e cola. A confirmação é automática: NÃO peça comprovante.
+ENTREGA: digital, o PDF chega aqui no WhatsApp assim que o pagamento é conferido. Não é físico e não vai pelo correio.
+PAGAMENTO: só Pix, pela chave e-mail bsouza14@gmail.com (titular: Bruno de Souza Carvalho). Depois de pagar, o cliente manda o comprovante (print ou PDF) aqui na conversa e o sistema confere o nome de quem recebeu, o valor e a chave antes de liberar.
 
 PÓS-VENDA:
 - Se disser que recebeu: "Que bom! 🥰 Espero que suas cartinhas levem muitas mensagens especiais para quem receber. Muito obrigado pela compra e por ajudar a espalhar esperança! 💛"
@@ -143,10 +143,11 @@ nodes = [
         "pix",
         {
             "texto": M04,
-            "modoPix": "asaas",
-            "botaoCopiar": True,
-            "codigoTambem": True,
-            "enviarQr": False,
+            "modoPix": "chave",
+            "botaoPix": False,
+            "chaveWhatsApp": "bsouza14@gmail.com",
+            "nomeRecebedor": "Bruno de Souza Carvalho",
+            "esperarComprovanteMin": 30,
             "expiraMin": 1440,
             "produtoId": PROD,
             "esperarMin": 15,

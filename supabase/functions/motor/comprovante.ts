@@ -141,9 +141,12 @@ export async function conferirComprovante(d: Deps, donoId: string, c: M.Contato 
 
   // 3. chave de outro banco: não dá para ver o extrato, então a IA confere o próprio comprovante
   let chave = "";
+  let recebedor = "";
   if (c.pix_ativo && c.funil_id) {
     const funil = await ctx.store.funil(c.pix_ativo.funil_id);
-    chave = String(funil?.grafo.nodes.find((n) => n.id === c.pix_ativo!.bloco)?.data.config?.chaveWhatsApp ?? "");
+    const cfgPix = funil?.grafo.nodes.find((n) => n.id === c.pix_ativo!.bloco)?.data.config;
+    chave = String(cfgPix?.chaveWhatsApp ?? "");
+    recebedor = String(cfgPix?.nomeRecebedor ?? "");
   }
   let esperados: number[] = pg ? [pg.valor_centavos] : [];
   if (!pg) {
@@ -155,7 +158,7 @@ export async function conferirComprovante(d: Deps, donoId: string, c: M.Contato 
     const { data: u } = await d.db.from("pagamentos").select("id").eq("dono_id", donoId).eq("gateway", "chave").eq("gateway_id", leitura.id_transacao).limit(1);
     usado = Boolean(u?.length);
   }
-  const problemas = problemasDoComprovante(leitura, { esperados, chave, usado, agora: new Date() });
+  const problemas = problemasDoComprovante(leitura, { esperados, chave, recebedor, usado, agora: new Date() });
   if (!problemas.length) return registrarPago(d, ctx, donoId, c, "chave", leitura.id_transacao, leitura.valor_centavos);
 
   if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro e te respondo, tá?");
@@ -168,10 +171,28 @@ export async function conferirComprovante(d: Deps, donoId: string, c: M.Contato 
 /** Só letras e números, minúsculas (para comparar chaves). */
 const limpa = (t: string) => t.toLowerCase().replace(/[^a-z0-9@.]/g, "");
 
+const PREPOSICOES = new Set(["de", "da", "do", "das", "dos", "e"]);
+const partesNome = (t: string) =>
+  t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z* ]/g, " ").split(/\s+/).filter((x) => x && !PREPOSICOES.has(x));
+
+/** O nome lido no comprovante é do titular? Aceita abreviação ("Bruno S. Carvalho") e partes mascaradas ("Bruno de S*** C***"). */
+export function nomeBate(lido: string, esperado: string): boolean {
+  const a = partesNome(lido);
+  const b = partesNome(esperado);
+  if (!a.length || !b.length) return true; // não deu para ler: não barra por isso
+  if (a[0].replace(/\*/g, "") !== b[0]) return false; // primeiro nome tem que bater
+  // mais uma parte que bata (inteira, pela inicial ou pelo começo antes do *)
+  return a.slice(1).some((x) => {
+    const base = x.replace(/\*+$/, "").replace(/\.$/, "");
+    if (!base) return true;
+    return b.slice(1).some((y) => y === base || (base.length === 1 && y.startsWith(base)) || (x.includes("*") && y.startsWith(base)));
+  }) || a.length === 1;
+}
+
 /** O que impede liberar o produto só pelo comprovante (lista vazia = pode liberar). */
 export function problemasDoComprovante(
   l: LeituraComprovante,
-  o: { esperados: number[]; chave: string; usado: boolean; agora: Date },
+  o: { esperados: number[]; chave: string; recebedor?: string; usado: boolean; agora: Date },
 ): string[] {
   const p: string[] = [];
   if (l.suspeito) p.push(`parece editado ou incompleto${l.motivo ? ` (${l.motivo})` : ""}`);
@@ -191,6 +212,8 @@ export function problemasDoComprovante(
     const bate = a === b || (soDig(a).length >= 8 && soDig(a) === soDig(b));
     if (!bate) p.push(`chave de destino (${l.recebedor_chave}) não é a sua`);
   }
+  // nome de quem recebeu: tem que ser o titular da chave (bancos abreviam/mascaram: basta bater o 1º nome e mais um sobrenome)
+  if (o.recebedor && l.recebedor_nome && !nomeBate(l.recebedor_nome, o.recebedor)) p.push(`recebedor (${l.recebedor_nome}) não é ${o.recebedor}`);
   if (o.usado) p.push("esse comprovante já foi usado em outra compra");
   return p;
 }

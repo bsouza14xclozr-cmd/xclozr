@@ -126,7 +126,7 @@
        },
        {
         "palavras": "na hora, recebe na hora, quando chega, demora, quanto tempo, prazo",
-        "resposta": "Sim! Assim que o pagamento for confirmado, o sistema envia seu PDF automaticamente aqui pelo WhatsApp. 💛"
+        "resposta": "Sim! Assim que você me mandar o comprovante do PIX, eu confiro e envio seu PDF aqui pelo WhatsApp. 💛"
        },
        {
         "palavras": "é só, so 10, só 10, só r$, preço, preco, valor, quanto custa, quanto é",
@@ -145,7 +145,7 @@
       "esperarMin": 1440,
       "naoEntendeu": "Entendi! 💛 Ficou com alguma dúvida? Pode me perguntar o que quiser 😊",
       "iaInstrucoes": "Você atende quem chama pelas Cartinhas da Esperança: acolhedor(a), carinhoso(a) e direto(a), com emojis de coração. Entenda a intenção do cliente, não só palavras exatas. Depois de responder uma dúvida, pode retomar a compra de forma natural, mas sem repetir a oferta insistentemente. Se a pessoa disser que vai pensar ou que não quer, agradeça e encerre sem pressão. Não mande várias mensagens seguidas.",
-      "iaConhecimento": "PRODUTO: Cartinhas da Esperança — arquivo digital em PDF com 54 modelos de cartinhas com mensagens especiais de fé, carinho e esperança. Preço: R$ 10,00 no Pix.\n\nCOMO USAR: imprime em folha A4, recorta as cartinhas e coloca em uma cestinha ou recipiente; cada pessoa retira uma mensagem e recebe uma palavra especial naquele momento. Dá para usar em casa, na igreja, em encontros ou presentear pessoas queridas.\nIMPRESSÃO: não precisa ter impressora em casa: dá para levar o PDF numa papelaria ou gráfica. Pode guardar o arquivo e imprimir de novo sempre que precisar.\nENTREGA: digital, o PDF chega automaticamente aqui no WhatsApp assim que o pagamento é confirmado. Não é físico e não vai pelo correio.\nPAGAMENTO: só Pix copia e cola. A confirmação é automática: NÃO peça comprovante.\n\nPÓS-VENDA:\n- Se disser que recebeu: \"Que bom! 🥰 Espero que suas cartinhas levem muitas mensagens especiais para quem receber. Muito obrigado pela compra e por ajudar a espalhar esperança! 💛\"\n- Se não conseguiu baixar: \"Não se preocupe! ❤️ Vou te ajudar. Você pode tocar no arquivo PDF enviado aqui na conversa e selecionar a opção de baixar ou salvar. Se continuar com dificuldade, me avise que te ajudo a receber o arquivo novamente! 😊\"\n\nNÃO PROMETA o que você não sabe (cartinhas personalizadas, versão impressa, outros temas, reembolso): diga que vai confirmar com a equipe.",
+      "iaConhecimento": "PRODUTO: Cartinhas da Esperança — arquivo digital em PDF com 54 modelos de cartinhas com mensagens especiais de fé, carinho e esperança. Preço: R$ 10,00 no Pix.\n\nCOMO USAR: imprime em folha A4, recorta as cartinhas e coloca em uma cestinha ou recipiente; cada pessoa retira uma mensagem e recebe uma palavra especial naquele momento. Dá para usar em casa, na igreja, em encontros ou presentear pessoas queridas.\nIMPRESSÃO: não precisa ter impressora em casa: dá para levar o PDF numa papelaria ou gráfica. Pode guardar o arquivo e imprimir de novo sempre que precisar.\nENTREGA: digital, o PDF chega aqui no WhatsApp assim que o pagamento é conferido. Não é físico e não vai pelo correio.\nPAGAMENTO: só Pix, pela chave e-mail bsouza14@gmail.com (titular: Bruno de Souza Carvalho). Depois de pagar, o cliente manda o comprovante (print ou PDF) aqui na conversa e o sistema confere o nome de quem recebeu, o valor e a chave antes de liberar.\n\nPÓS-VENDA:\n- Se disser que recebeu: \"Que bom! 🥰 Espero que suas cartinhas levem muitas mensagens especiais para quem receber. Muito obrigado pela compra e por ajudar a espalhar esperança! 💛\"\n- Se não conseguiu baixar: \"Não se preocupe! ❤️ Vou te ajudar. Você pode tocar no arquivo PDF enviado aqui na conversa e selecionar a opção de baixar ou salvar. Se continuar com dificuldade, me avise que te ajudo a receber o arquivo novamente! 😊\"\n\nNÃO PROMETA o que você não sabe (cartinhas personalizadas, versão impressa, outros temas, reembolso): diga que vai confirmar com a equipe.",
       "palavrasCompra": "quero, vou comprar, como faço para comprar, como compro, comprar, sim, pode, pix, gera, manda, bora, aceito, quero garantir"
      }
     }
@@ -160,11 +160,12 @@
     "data": {
      "tipo": "pix",
      "config": {
-      "texto": "Que bom! ❤️ Vamos garantir suas Cartinhas da Esperança!\n\nO valor é de apenas R$ 10,00.\n\nPara realizar o pagamento, você pode utilizar o PIX abaixo 👇\n\nApós o pagamento, a confirmação acontece automaticamente e eu envio seu PDF aqui mesmo! 🥰\n\nQualquer dificuldade, pode me chamar!",
-      "modoPix": "asaas",
-      "botaoCopiar": true,
-      "codigoTambem": true,
-      "enviarQr": false,
+      "texto": "Que bom! ❤️ Vamos garantir suas Cartinhas da Esperança!\n\nO valor é de apenas R$ 10,00.\n\nPara realizar o pagamento, faça o PIX para a chave abaixo 👇\n\nDepois é só me mandar o comprovante aqui, que eu confiro e já te envio seu PDF! 🥰\n\nQualquer dificuldade, pode me chamar!",
+      "modoPix": "chave",
+      "botaoPix": false,
+      "chaveWhatsApp": "bsouza14@gmail.com",
+      "nomeRecebedor": "Bruno de Souza Carvalho",
+      "esperarComprovanteMin": 30,
       "expiraMin": 1440,
       "produtoId": "b2ce530c-328c-4055-996d-ea0e172fd6cc",
       "esperarMin": 15
@@ -270,7 +271,7 @@
        },
        {
         "tipo": "texto",
-        "texto": "Oi! 💛 Vi que você iniciou o pedido das Cartinhas da Esperança.\n\nConseguiu realizar o PIX?\n\nSe teve alguma dificuldade, posso te ajudar! 😊"
+        "texto": "Oi! 💛 Vi que você iniciou o pedido das Cartinhas da Esperança.\n\nConseguiu realizar o PIX? Se já pagou, é só me mandar o comprovante aqui.\n\nSe teve alguma dificuldade, posso te ajudar! 😊"
        }
       ]
      }
@@ -331,7 +332,7 @@
        },
        {
         "tipo": "texto",
-        "texto": "Passando para saber se ainda deseja receber suas cartinhas. ❤️\n\nO arquivo completo com os 54 modelos continua disponível por R$ 10.\n\nSe quiser continuar, posso gerar um novo PIX para você! 💛"
+        "texto": "Passando para saber se ainda deseja receber suas cartinhas. ❤️\n\nO arquivo completo com os 54 modelos continua disponível por R$ 10.\n\nSe quiser continuar, é só fazer o PIX na chave aí em cima e me mandar o comprovante! 💛"
        }
       ]
      }
