@@ -5,7 +5,7 @@ PROD = "b2ce530c-328c-4055-996d-ea0e172fd6cc"
 URL = "https://xclozr.vercel.app/funis/cartinhas"
 CHAVE = "bsouza14@gmail.com"
 RECEBEDOR = "Bruno de Souza Carvalho"
-PRECO = "R$13"
+PRECO = "R$10"
 
 KIT = (
     "O que vem no kit:\n"
@@ -16,7 +16,7 @@ KIT = (
     "É um PDF: você imprime em casa, em papel comum, *quantas vezes quiser* 🖨️"
 )
 
-CONHECIMENTO = """PRODUTO: Cartinhas da Esperança — kit digital em PDF (13 páginas, A4), por R$ 13 no Pix.
+CONHECIMENTO = """PRODUTO: Cartinhas da Esperança — kit digital em PDF (13 páginas, A4), por R$ 10 no Pix.
 
 O QUE VEM: 54 cartinhas diferentes, cada uma com "Para quando precisar de" + uma palavra (Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção, Amor, Alegria, Força, Gratidão, Perdão, Vitória, Luz, Conforto, Ânimo, Descanso, Provisão, Fidelidade, Graça, Misericórdia, Bondade, Paciência, Humildade, Oração, Louvor, Confiança, Renovo, Libertação, Salvação, Vida, Bênção, União, Família, Saúde, Direção e outras), um versículo curto e a referência bíblica (ex.: Fé — Hebreus 11:1; Coragem — Josué 1:9; Força — Filipenses 4:13). 6 cartinhas por folha A4, 9 folhas de cartinhas, com flores nas bordas. Plaquinha "Pegue uma palavra — Deus tem uma palavra para você hoje" em 2 tamanhos (grande para ficar em pé com papelão, pequena para cestas menores, mesas de EBD e visitas). Página "Como usar o seu kit".
 
@@ -40,7 +40,7 @@ OBJECOES = [
     ("versículo, versiculo, palavras, quais palavras, temas", "Tem Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção, Amor, Força, Gratidão, Família, Saúde e muito mais, cada uma com o seu versículo 📖 Posso te mandar o Pix?"),
     ("papel, impressora, colorida, preto e branco, gráfica, grafica", "Papel comum A4 já funciona! Se quiser mais firme, usa um papel 180 g. Fica mais lindo colorido, mas imprime em qualquer impressora 🖨️ Posso te mandar o Pix?"),
     ("quantas vezes, copias, cópias, imprimir de novo, repor", "Quantas vezes quiser! Quando a cesta esvaziar, você imprime de novo só as páginas que faltam 🙌 Posso te mandar o Pix?"),
-    ("caro, desconto, valor, preço, preco, agora não, agora nao, sem dinheiro, depois", "Entendo! Mas olha: são R$13 por 54 cartinhas, e você imprime quantas vezes quiser, menos de 25 centavos por cartinha 🙏 Posso te mandar o Pix?"),
+    ("caro, desconto, valor, preço, preco, agora não, agora nao, sem dinheiro, depois", "Entendo! Mas olha: são R$10 por 54 cartinhas, e você imprime quantas vezes quiser, menos de 20 centavos por cartinha 🙏 Posso te mandar o Pix?"),
     ("golpe, confiável, confiavel, seguro, verdade, medo", "Pode ficar tranquilo(a)! Assim que você me manda o comprovante, o kit chega aqui mesmo. E se der qualquer problema eu resolvo pessoalmente 🙏 Posso te mandar o Pix?"),
     ("cartão, cartao, boleto, crédito, credito, parcelar", "Por enquanto é só no Pix, e por isso é rapidinho ⚡ Posso te mandar o Pix?"),
     ("quando chega, demora, prazo, quanto tempo", "É rapidinho! Pagou, me manda o comprovante aqui e o kit chega na hora ⚡ Posso te mandar o Pix?"),
@@ -143,7 +143,7 @@ nodes += [
                 voz(
                     "[warmly] Olha só que coisa linda... cada cartinha tem uma palavra e o versículo, e você imprime quantas vezes quiser. "
                     "Quando a cesta esvaziar, é só imprimir de novo. E o kit completo, com as cinquenta e quatro cartinhas e a plaquinha, "
-                    "sai só por treze reais. [excited] Quer que eu já te mande o Pix?"
+                    "sai só por dez reais. [excited] Quer que eu já te mande o Pix?"
                 ),
                 esp(3),
                 txt(f"💌 *Cartinhas da Esperança* por *apenas {PRECO}*\n✅ PDF pronto pra imprimir, chega aqui no WhatsApp\n\nPosso te mandar o Pix agora?"),
@@ -253,7 +253,7 @@ saida = {
     "versao": 1,
     "nome": "Cartinhas da Esperança — X1 com voz",
     "grafo": {"nodes": nodes, "edges": edges},
-    "referencias": {"produtos": {PROD: {"nome": "Cartinhas da Esperança", "preco_centavos": 1300}}, "funis": {}, "colunas": {}},
+    "referencias": {"produtos": {PROD: {"nome": "Cartinhas da Esperança", "preco_centavos": 1000}}, "funis": {}, "colunas": {}},
 }
 json.dump(saida, open("funis-prontos/funil-cartinhas-da-esperanca.json", "w"), ensure_ascii=False, indent=1)
 print(len(nodes), "blocos,", len(edges), "ligações")

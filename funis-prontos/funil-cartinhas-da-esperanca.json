@@ -243,7 +243,7 @@
        },
        {
         "tipo": "voz",
-        "texto": "[warmly] Olha só que coisa linda... cada cartinha tem uma palavra e o versículo, e você imprime quantas vezes quiser. Quando a cesta esvaziar, é só imprimir de novo. E o kit completo, com as cinquenta e quatro cartinhas e a plaquinha, sai só por treze reais. [excited] Quer que eu já te mande o Pix?"
+        "texto": "[warmly] Olha só que coisa linda... cada cartinha tem uma palavra e o versículo, e você imprime quantas vezes quiser. Quando a cesta esvaziar, é só imprimir de novo. E o kit completo, com as cinquenta e quatro cartinhas e a plaquinha, sai só por dez reais. [excited] Quer que eu já te mande o Pix?"
        },
        {
         "tipo": "espera",
@@ -252,7 +252,7 @@
        },
        {
         "tipo": "texto",
-        "texto": "💌 *Cartinhas da Esperança* por *apenas R$13*\n✅ PDF pronto pra imprimir, chega aqui no WhatsApp\n\nPosso te mandar o Pix agora?"
+        "texto": "💌 *Cartinhas da Esperança* por *apenas R$10*\n✅ PDF pronto pra imprimir, chega aqui no WhatsApp\n\nPosso te mandar o Pix agora?"
        }
       ]
      }
@@ -296,7 +296,7 @@
        },
        {
         "palavras": "caro, desconto, valor, preço, preco, agora não, agora nao, sem dinheiro, depois",
-        "resposta": "Entendo! Mas olha: são R$13 por 54 cartinhas, e você imprime quantas vezes quiser, menos de 25 centavos por cartinha 🙏 Posso te mandar o Pix?"
+        "resposta": "Entendo! Mas olha: são R$10 por 54 cartinhas, e você imprime quantas vezes quiser, menos de 20 centavos por cartinha 🙏 Posso te mandar o Pix?"
        },
        {
         "palavras": "golpe, confiável, confiavel, seguro, verdade, medo",
@@ -319,11 +319,11 @@
         "resposta": "Fica um presente lindo! Dá pra montar uma cestinha ou entregar uma cartinha dentro de um cartão 💛 Posso te mandar o Pix?"
        }
       ],
-      "msgReacao": "🙏🙏 Amém! Quer que eu já te mande o Pix de R$13 pra você receber as cartinhas agora?",
+      "msgReacao": "🙏🙏 Amém! Quer que eu já te mande o Pix de R$10 pra você receber as cartinhas agora?",
       "esperarMin": 120,
-      "naoEntendeu": "Entendi! 🙏 Ficou com alguma dúvida? Se quiser, já te mando o Pix de R$13 e o kit chega rapidinho 😉",
+      "naoEntendeu": "Entendi! 🙏 Ficou com alguma dúvida? Se quiser, já te mando o Pix de R$10 e o kit chega rapidinho 😉",
       "iaInstrucoes": "Você é quem vende as Cartinhas da Esperança no WhatsApp: cristão(ã), acolhedor(a), alegre e direto(a). Pode usar \"Graça e paz\" e \"irmão(ã)\" com moderação. Frases curtas, jeito de WhatsApp. Sempre termine convidando para gerar o Pix.",
-      "iaConhecimento": "PRODUTO: Cartinhas da Esperança — kit digital em PDF (13 páginas, A4), por R$ 13 no Pix.\n\nO QUE VEM: 54 cartinhas diferentes, cada uma com \"Para quando precisar de\" + uma palavra (Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção, Amor, Alegria, Força, Gratidão, Perdão, Vitória, Luz, Conforto, Ânimo, Descanso, Provisão, Fidelidade, Graça, Misericórdia, Bondade, Paciência, Humildade, Oração, Louvor, Confiança, Renovo, Libertação, Salvação, Vida, Bênção, União, Família, Saúde, Direção e outras), um versículo curto e a referência bíblica (ex.: Fé — Hebreus 11:1; Coragem — Josué 1:9; Força — Filipenses 4:13). 6 cartinhas por folha A4, 9 folhas de cartinhas, com flores nas bordas. Plaquinha \"Pegue uma palavra — Deus tem uma palavra para você hoje\" em 2 tamanhos (grande para ficar em pé com papelão, pequena para cestas menores, mesas de EBD e visitas). Página \"Como usar o seu kit\".\n\nCOMO MONTAR: imprimir em tamanho real (100%, não \"ajustar à página\"), de preferência em cores; papel comum 75 g funciona, papel 180 g deixa mais firme. Recortar na linha tracejada; se quiser, dobrar ao meio (palavra na frente, versículo dentro). Colocar tudo misturado numa cesta ou recipiente bonito, com a plaquinha ao lado. Quando a cesta esvaziar, imprime só as páginas que faltam.\nONDE USAR: entrada da igreja (quem chega pega uma palavra), EBD e célula (cada um sorteia e lê para o grupo), visitas, encontros, retiros, cultos especiais, em casa (uma cartinha por dia na mesa do café), presentear.\nCÓPIAS: compra uma vez e imprime quantas vezes quiser, para uso pessoal, familiar e na igreja. Não pode revender o arquivo.\nENTREGA: digital, o PDF chega automaticamente aqui no WhatsApp depois que o pagamento é confirmado. Não é impresso e não vai pelo correio.\nPAGAMENTO: só Pix, pela chave e-mail. Depois de pagar, a pessoa manda o comprovante aqui e o kit é enviado.\nVERSÍCULOS: adaptações com a referência bíblica para a leitura completa.\nNÃO PROMETA o que não está no kit: cartinhas personalizadas com nome, versão impressa, envio pelo correio, outros temas. Garantia/reembolso: diga que vai confirmar com a equipe.",
+      "iaConhecimento": "PRODUTO: Cartinhas da Esperança — kit digital em PDF (13 páginas, A4), por R$ 10 no Pix.\n\nO QUE VEM: 54 cartinhas diferentes, cada uma com \"Para quando precisar de\" + uma palavra (Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção, Amor, Alegria, Força, Gratidão, Perdão, Vitória, Luz, Conforto, Ânimo, Descanso, Provisão, Fidelidade, Graça, Misericórdia, Bondade, Paciência, Humildade, Oração, Louvor, Confiança, Renovo, Libertação, Salvação, Vida, Bênção, União, Família, Saúde, Direção e outras), um versículo curto e a referência bíblica (ex.: Fé — Hebreus 11:1; Coragem — Josué 1:9; Força — Filipenses 4:13). 6 cartinhas por folha A4, 9 folhas de cartinhas, com flores nas bordas. Plaquinha \"Pegue uma palavra — Deus tem uma palavra para você hoje\" em 2 tamanhos (grande para ficar em pé com papelão, pequena para cestas menores, mesas de EBD e visitas). Página \"Como usar o seu kit\".\n\nCOMO MONTAR: imprimir em tamanho real (100%, não \"ajustar à página\"), de preferência em cores; papel comum 75 g funciona, papel 180 g deixa mais firme. Recortar na linha tracejada; se quiser, dobrar ao meio (palavra na frente, versículo dentro). Colocar tudo misturado numa cesta ou recipiente bonito, com a plaquinha ao lado. Quando a cesta esvaziar, imprime só as páginas que faltam.\nONDE USAR: entrada da igreja (quem chega pega uma palavra), EBD e célula (cada um sorteia e lê para o grupo), visitas, encontros, retiros, cultos especiais, em casa (uma cartinha por dia na mesa do café), presentear.\nCÓPIAS: compra uma vez e imprime quantas vezes quiser, para uso pessoal, familiar e na igreja. Não pode revender o arquivo.\nENTREGA: digital, o PDF chega automaticamente aqui no WhatsApp depois que o pagamento é confirmado. Não é impresso e não vai pelo correio.\nPAGAMENTO: só Pix, pela chave e-mail. Depois de pagar, a pessoa manda o comprovante aqui e o kit é enviado.\nVERSÍCULOS: adaptações com a referência bíblica para a leitura completa.\nNÃO PROMETA o que não está no kit: cartinhas personalizadas com nome, versão impressa, envio pelo correio, outros temas. Garantia/reembolso: diga que vai confirmar com a equipe.",
       "palavrasCompra": "quero, sim, pode, pix, bora, manda, gera, como pago, como faço, vou querer, aceito, claro, ok"
      }
     }
@@ -385,7 +385,7 @@
        },
        {
         "palavras": "caro, desconto, valor, preço, preco, agora não, agora nao, sem dinheiro, depois",
-        "resposta": "Entendo! Mas olha: são R$13 por 54 cartinhas, e você imprime quantas vezes quiser, menos de 25 centavos por cartinha 🙏 Posso te mandar o Pix?"
+        "resposta": "Entendo! Mas olha: são R$10 por 54 cartinhas, e você imprime quantas vezes quiser, menos de 20 centavos por cartinha 🙏 Posso te mandar o Pix?"
        },
        {
         "palavras": "golpe, confiável, confiavel, seguro, verdade, medo",
@@ -408,11 +408,11 @@
         "resposta": "Fica um presente lindo! Dá pra montar uma cestinha ou entregar uma cartinha dentro de um cartão 💛 Posso te mandar o Pix?"
        }
       ],
-      "msgReacao": "🙏🙏 Amém! Quer que eu já te mande o Pix de R$13 pra você receber as cartinhas agora?",
+      "msgReacao": "🙏🙏 Amém! Quer que eu já te mande o Pix de R$10 pra você receber as cartinhas agora?",
       "esperarMin": 1440,
-      "naoEntendeu": "Entendi! 🙏 Ficou com alguma dúvida? Se quiser, já te mando o Pix de R$13 e o kit chega rapidinho 😉",
+      "naoEntendeu": "Entendi! 🙏 Ficou com alguma dúvida? Se quiser, já te mando o Pix de R$10 e o kit chega rapidinho 😉",
       "iaInstrucoes": "Você é quem vende as Cartinhas da Esperança no WhatsApp: cristão(ã), acolhedor(a), alegre e direto(a). Pode usar \"Graça e paz\" e \"irmão(ã)\" com moderação. Frases curtas, jeito de WhatsApp. Sempre termine convidando para gerar o Pix.",
-      "iaConhecimento": "PRODUTO: Cartinhas da Esperança — kit digital em PDF (13 páginas, A4), por R$ 13 no Pix.\n\nO QUE VEM: 54 cartinhas diferentes, cada uma com \"Para quando precisar de\" + uma palavra (Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção, Amor, Alegria, Força, Gratidão, Perdão, Vitória, Luz, Conforto, Ânimo, Descanso, Provisão, Fidelidade, Graça, Misericórdia, Bondade, Paciência, Humildade, Oração, Louvor, Confiança, Renovo, Libertação, Salvação, Vida, Bênção, União, Família, Saúde, Direção e outras), um versículo curto e a referência bíblica (ex.: Fé — Hebreus 11:1; Coragem — Josué 1:9; Força — Filipenses 4:13). 6 cartinhas por folha A4, 9 folhas de cartinhas, com flores nas bordas. Plaquinha \"Pegue uma palavra — Deus tem uma palavra para você hoje\" em 2 tamanhos (grande para ficar em pé com papelão, pequena para cestas menores, mesas de EBD e visitas). Página \"Como usar o seu kit\".\n\nCOMO MONTAR: imprimir em tamanho real (100%, não \"ajustar à página\"), de preferência em cores; papel comum 75 g funciona, papel 180 g deixa mais firme. Recortar na linha tracejada; se quiser, dobrar ao meio (palavra na frente, versículo dentro). Colocar tudo misturado numa cesta ou recipiente bonito, com a plaquinha ao lado. Quando a cesta esvaziar, imprime só as páginas que faltam.\nONDE USAR: entrada da igreja (quem chega pega uma palavra), EBD e célula (cada um sorteia e lê para o grupo), visitas, encontros, retiros, cultos especiais, em casa (uma cartinha por dia na mesa do café), presentear.\nCÓPIAS: compra uma vez e imprime quantas vezes quiser, para uso pessoal, familiar e na igreja. Não pode revender o arquivo.\nENTREGA: digital, o PDF chega automaticamente aqui no WhatsApp depois que o pagamento é confirmado. Não é impresso e não vai pelo correio.\nPAGAMENTO: só Pix, pela chave e-mail. Depois de pagar, a pessoa manda o comprovante aqui e o kit é enviado.\nVERSÍCULOS: adaptações com a referência bíblica para a leitura completa.\nNÃO PROMETA o que não está no kit: cartinhas personalizadas com nome, versão impressa, envio pelo correio, outros temas. Garantia/reembolso: diga que vai confirmar com a equipe.",
+      "iaConhecimento": "PRODUTO: Cartinhas da Esperança — kit digital em PDF (13 páginas, A4), por R$ 10 no Pix.\n\nO QUE VEM: 54 cartinhas diferentes, cada uma com \"Para quando precisar de\" + uma palavra (Fé, Paz, Coragem, Esperança, Cura, Sabedoria, Proteção, Amor, Alegria, Força, Gratidão, Perdão, Vitória, Luz, Conforto, Ânimo, Descanso, Provisão, Fidelidade, Graça, Misericórdia, Bondade, Paciência, Humildade, Oração, Louvor, Confiança, Renovo, Libertação, Salvação, Vida, Bênção, União, Família, Saúde, Direção e outras), um versículo curto e a referência bíblica (ex.: Fé — Hebreus 11:1; Coragem — Josué 1:9; Força — Filipenses 4:13). 6 cartinhas por folha A4, 9 folhas de cartinhas, com flores nas bordas. Plaquinha \"Pegue uma palavra — Deus tem uma palavra para você hoje\" em 2 tamanhos (grande para ficar em pé com papelão, pequena para cestas menores, mesas de EBD e visitas). Página \"Como usar o seu kit\".\n\nCOMO MONTAR: imprimir em tamanho real (100%, não \"ajustar à página\"), de preferência em cores; papel comum 75 g funciona, papel 180 g deixa mais firme. Recortar na linha tracejada; se quiser, dobrar ao meio (palavra na frente, versículo dentro). Colocar tudo misturado numa cesta ou recipiente bonito, com a plaquinha ao lado. Quando a cesta esvaziar, imprime só as páginas que faltam.\nONDE USAR: entrada da igreja (quem chega pega uma palavra), EBD e célula (cada um sorteia e lê para o grupo), visitas, encontros, retiros, cultos especiais, em casa (uma cartinha por dia na mesa do café), presentear.\nCÓPIAS: compra uma vez e imprime quantas vezes quiser, para uso pessoal, familiar e na igreja. Não pode revender o arquivo.\nENTREGA: digital, o PDF chega automaticamente aqui no WhatsApp depois que o pagamento é confirmado. Não é impresso e não vai pelo correio.\nPAGAMENTO: só Pix, pela chave e-mail. Depois de pagar, a pessoa manda o comprovante aqui e o kit é enviado.\nVERSÍCULOS: adaptações com a referência bíblica para a leitura completa.\nNÃO PROMETA o que não está no kit: cartinhas personalizadas com nome, versão impressa, envio pelo correio, outros temas. Garantia/reembolso: diga que vai confirmar com a equipe.",
       "palavrasCompra": "quero, sim, pode, pix, bora, manda, gera, como pago, como faço, vou querer, aceito, claro, ok"
      }
     }
@@ -427,7 +427,7 @@
     "data": {
      "tipo": "pix",
      "config": {
-      "texto": "Aqui está o Pix de *R$13,00* 👇 Paga pela chave e-mail abaixo e me manda o comprovante aqui, que eu já te envio as cartinhas 🙌",
+      "texto": "Aqui está o Pix de *R$10,00* 👇 Paga pela chave e-mail abaixo e me manda o comprovante aqui, que eu já te envio as cartinhas 🙌",
       "modoPix": "chave",
       "botaoPix": false,
       "expiraMin": 1440,
@@ -709,7 +709,7 @@
       "itens": [
        {
         "tipo": "texto",
-        "texto": "Passando só pra lembrar: as cartinhas ainda estão saindo por R$13 🙏 Se não for o momento, tudo bem, que Deus te abençoe!"
+        "texto": "Passando só pra lembrar: as cartinhas ainda estão saindo por R$10 🙏 Se não for o momento, tudo bem, que Deus te abençoe!"
        }
       ]
      }
@@ -1066,7 +1066,7 @@
   "produtos": {
    "b2ce530c-328c-4055-996d-ea0e172fd6cc": {
     "nome": "Cartinhas da Esperança",
-    "preco_centavos": 1300
+    "preco_centavos": 1000
    }
   },
   "funis": {},
