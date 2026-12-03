@@ -2,7 +2,7 @@
 // A apikey da Evolution fica só no servidor (motor_config) — nunca volta para o navegador.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { configMotor } from "./envio.ts";
-import { graph } from "./oficial.ts";
+import { graph, GRAPH } from "./oficial.ts";
 
 const EVENTOS = ["MESSAGES_UPSERT", "CONNECTION_UPDATE"];
 
@@ -190,6 +190,38 @@ export async function rotasNumeros(db: SupabaseClient, donoId: string, corpo: an
         assinou_webhook: assinou,
       },
     };
+  }
+
+  // troca a foto de perfil de um número da API oficial (corpo.url = imagem JPG/PNG quadrada, mín. 640px)
+  if (acao === "oficial_foto") {
+    const { data: n } = await db.from("numeros").select("id, provedor").eq("id", String(corpo.numero_id ?? "")).eq("dono_id", donoId).maybeSingle();
+    if (n?.provedor !== "oficial") return { status: 400, dados: { erro: "Escolha um número da API oficial." } };
+    const { data: cred } = await db.from("whatsapp_oficial").select("phone_number_id, token").eq("numero_id", n.id).maybeSingle();
+    if (!cred) return { status: 400, dados: { erro: "Número sem token salvo." } };
+    const img = await fetch(String(corpo.url ?? ""), { signal: AbortSignal.timeout(30_000) }).catch(() => null);
+    if (!img?.ok) return { status: 400, dados: { erro: "Não consegui baixar a imagem." } };
+    const tipo = (img.headers.get("content-type") ?? "image/jpeg").split(";")[0];
+    if (!/^image\/(jpeg|png)$/.test(tipo)) return { status: 400, dados: { erro: "A imagem precisa ser JPG ou PNG." } };
+    const bytes = new Uint8Array(await img.arrayBuffer());
+    const app = await graph(cred.token, "GET", `/app?fields=id`);
+    const appId = app.dados?.id;
+    if (!appId) return { status: 400, dados: { erro: `Não achei o app do token: ${JSON.stringify(app.dados).slice(0, 200)}` } };
+    const sessao = await graph(cred.token, "POST", `/${appId}/uploads?file_length=${bytes.length}&file_type=${encodeURIComponent(tipo)}`);
+    const upId = sessao.dados?.id;
+    if (!upId) return { status: 400, dados: { erro: `A Meta não abriu o envio: ${JSON.stringify(sessao.dados).slice(0, 200)}` } };
+    const up = await fetch(`${GRAPH}/${upId}`, {
+      method: "POST",
+      headers: { authorization: `OAuth ${cred.token}`, file_offset: "0" },
+      body: bytes,
+      signal: AbortSignal.timeout(60_000),
+    });
+    const upDados = await up.json().catch(() => null);
+    const handle = upDados?.h;
+    if (!handle) return { status: 400, dados: { erro: `A Meta recusou a imagem: ${JSON.stringify(upDados).slice(0, 200)}` } };
+    const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/whatsapp_business_profile`, { messaging_product: "whatsapp", profile_picture_handle: handle });
+    if (!r.ok) return { status: 400, dados: { erro: `A Meta não trocou a foto: ${JSON.stringify(r.dados).slice(0, 200)}` } };
+    const perfil = await graph(cred.token, "GET", `/${cred.phone_number_id}/whatsapp_business_profile?fields=profile_picture_url`);
+    return { status: 200, dados: { ok: true, foto: perfil.dados?.data?.[0]?.profile_picture_url ?? null } };
   }
 
   // ações num número da API oficial (não passam pela Evolution)
