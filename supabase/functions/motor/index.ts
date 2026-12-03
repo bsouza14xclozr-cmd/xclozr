@@ -85,9 +85,10 @@ async function funilPadraoDe(donoId: string, contato: M.Contato, texto?: string)
   // regras de entrada dos funis ativos: anúncio/campanha do Meta ou palavras da 1ª mensagem
   const [{ data: funis }, { data: ct }] = await Promise.all([
     db.from("funis").select("id, padrao, entrada").eq("dono_id", donoId).eq("ativo", true).order("padrao", { ascending: false }).order("atualizado_em", { ascending: false }),
-    db.from("contatos").select("meta_ad_id").eq("id", contato.id).maybeSingle(),
+    db.from("contatos").select("meta_ad_id, numero_id").eq("id", contato.id).maybeSingle(),
   ]);
   const anuncio = (ct as { meta_ad_id?: string | null } | null)?.meta_ad_id ?? null;
+  const numeroId = (ct as { numero_id?: string | null } | null)?.numero_id ?? null;
   let campanha: string | null = null;
   if (anuncio) {
     const { data: ad } = await db.from("meta_anuncios").select("campanha_id").eq("dono_id", donoId).eq("id", anuncio).maybeSingle();
@@ -101,6 +102,18 @@ async function funilPadraoDe(donoId: string, contato: M.Contato, texto?: string)
       const f = await store.funil(esc.id);
       if (f) {
         console.log(`[motor ${donoId.slice(0, 6)}] funil escolhido por ${esc.motivo}`);
+        return f;
+      }
+    }
+  }
+  // funil escolhido para a instância (número) em que o lead chegou
+  if (numeroId) {
+    const { data: num } = await db.from("numeros").select("funil_id").eq("id", numeroId).maybeSingle();
+    const fid = (num as { funil_id?: string | null } | null)?.funil_id;
+    if (fid && lista.some((x) => x.id === fid)) {
+      const f = await store.funil(fid);
+      if (f) {
+        console.log(`[motor ${donoId.slice(0, 6)}] funil escolhido pela instância`);
         return f;
       }
     }

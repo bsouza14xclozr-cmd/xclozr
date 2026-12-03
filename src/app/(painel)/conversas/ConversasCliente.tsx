@@ -18,7 +18,10 @@ type Contato = {
   ultima_msg_em: string | null;
   etiquetas: string[];
   kanban_coluna_id: string | null;
+  numero_id: string | null;
 };
+
+type Instancia = { id: string; nome: string; telefone: string | null; status: string };
 
 type Mensagem = {
   id: string;
@@ -85,6 +88,8 @@ export function ConversasCliente() {
   const [contatos, setContatos] = useState<Contato[] | null>(null);
   const [ultimas, setUltimas] = useState<Record<string, Mensagem>>({});
   const [colunas, setColunas] = useState<Coluna[]>([]);
+  const [instancias, setInstancias] = useState<Instancia[]>([]);
+  const [filtroNumero, setFiltroNumero] = useState("");
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
   const [busca, setBusca] = useState("");
@@ -102,15 +107,16 @@ export function ConversasCliente() {
 
   const carregarLista = useCallback(async () => {
     const supabase = createClient();
-    const [c, m, k] = await Promise.all([
+    const [c, m, k, n] = await Promise.all([
       supabase
         .from("contatos")
-        .select("id, nome, telefone, robo_ativo, robo_retomar_em, campos, ultima_msg_em, etiquetas, kanban_coluna_id")
+        .select("id, nome, telefone, robo_ativo, robo_retomar_em, campos, ultima_msg_em, etiquetas, kanban_coluna_id, numero_id")
         .eq("simulacao", false)
         .order("ultima_msg_em", { ascending: false, nullsFirst: false })
         .limit(300),
       supabase.from("mensagens").select("id, contato_id, autor, tipo, conteudo, midia_url, criado_em").order("criado_em", { ascending: false }).limit(800),
       supabase.from("kanban_colunas").select("id, nome, cor"),
+      supabase.from("numeros").select("id, nome, telefone, status").order("criado_em"),
     ]);
     if (c.error) {
       setErro("Não consegui carregar as conversas.");
@@ -121,6 +127,7 @@ export function ConversasCliente() {
     setUltimas(ult);
     setContatos(c.data as Contato[]);
     setColunas((k.data ?? []) as Coluna[]);
+    setInstancias((n.data ?? []) as Instancia[]);
   }, []);
 
   const carregarThread = useCallback(async (id: string) => {
@@ -157,7 +164,7 @@ export function ConversasCliente() {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "contatos" }, (payload) => {
         const n = payload.new as Contato & { simulacao?: boolean };
         if (n.simulacao) return;
-        setContatos((cs) => cs?.map((c) => (c.id === n.id ? { ...c, robo_ativo: n.robo_ativo, robo_retomar_em: n.robo_retomar_em, campos: n.campos, nome: n.nome, etiquetas: n.etiquetas, kanban_coluna_id: n.kanban_coluna_id } : c)) ?? cs);
+        setContatos((cs) => cs?.map((c) => (c.id === n.id ? { ...c, robo_ativo: n.robo_ativo, robo_retomar_em: n.robo_retomar_em, campos: n.campos, nome: n.nome, etiquetas: n.etiquetas, kanban_coluna_id: n.kanban_coluna_id, numero_id: n.numero_id } : c)) ?? cs);
       })
       .subscribe();
     return () => {
@@ -192,9 +199,15 @@ export function ConversasCliente() {
   const filtrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
     if (!contatos) return [];
-    if (!q) return contatos;
-    return contatos.filter((c) => (c.nome ?? "").toLowerCase().includes(q) || c.telefone.includes(q.replace(/\D/g, "") || "§"));
-  }, [contatos, busca]);
+    const porNumero = filtroNumero === "" ? contatos : contatos.filter((c) => (filtroNumero === "_sem" ? !c.numero_id || !instancias.some((i) => i.id === c.numero_id) : c.numero_id === filtroNumero));
+    if (!q) return porNumero;
+    return porNumero.filter((c) => (c.nome ?? "").toLowerCase().includes(q) || c.telefone.includes(q.replace(/\D/g, "") || "§"));
+  }, [contatos, busca, filtroNumero, instancias]);
+
+  const nomeInstancia = (id: string | null) => {
+    const i = instancias.find((x) => x.id === id);
+    return i ? i.nome || formatarTel(i.telefone ?? "") : null;
+  };
 
   const atual = contatos?.find((c) => c.id === selecionado) ?? null;
   const ultimaMsg = mensagens[mensagens.length - 1];
@@ -273,7 +286,24 @@ export function ConversasCliente() {
       <div className="grid h-[calc(100dvh-190px)] min-h-[480px] grid-cols-1 overflow-hidden rounded-2xl border border-borda bg-cartao md:grid-cols-[320px_1fr]">
         {/* Lista */}
         <aside className={`flex min-h-0 flex-col border-borda md:border-r ${selecionado ? "hidden md:flex" : "flex"}`}>
-          <div className="border-b border-borda p-3">
+          <div className="flex flex-col gap-2 border-b border-borda p-3">
+            {instancias.length > 0 && (
+              <select
+                value={filtroNumero}
+                onChange={(e) => setFiltroNumero(e.target.value)}
+                aria-label="Filtrar por instância"
+                className="w-full min-h-10 rounded-[10px] border border-borda bg-fundo px-3 text-sm text-texto focus:border-limao focus:outline-none"
+              >
+                <option value="">📱 Todas as instâncias</option>
+                {instancias.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    📱 {i.nome || formatarTel(i.telefone ?? "")}
+                    {i.status !== "conectado" ? " (desconectado)" : ""}
+                  </option>
+                ))}
+                <option value="_sem">Número removido / sem número</option>
+              </select>
+            )}
             <input
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
@@ -303,7 +333,12 @@ export function ConversasCliente() {
                       <span className="ml-auto shrink-0 text-[11px] text-suave">{hora(ultimas[c.id]?.criado_em ?? c.ultima_msg_em)}</span>
                     </span>
                     <span className="truncate text-xs text-suave">{previa(ultimas[c.id])}</span>
-                    {!c.robo_ativo && <span className="text-[11px] font-semibold text-laranja">Robô pausado</span>}
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {instancias.length > 1 && (
+                        <span className="truncate rounded-full bg-elevado px-2 py-0.5 text-[10px] text-suave">📱 {nomeInstancia(c.numero_id) ?? "número removido"}</span>
+                      )}
+                      {!c.robo_ativo && <span className="text-[11px] font-semibold text-laranja">Robô pausado</span>}
+                    </span>
                   </span>
                 </button>
               </li>
@@ -325,6 +360,7 @@ export function ConversasCliente() {
                   <span className="truncate text-sm font-semibold">{atual.nome || formatarTel(atual.telefone)}</span>
                   <span className="text-xs text-suave">
                     {formatarTel(atual.telefone)}
+                    {` · 📱 ${nomeInstancia(atual.numero_id) ?? "número removido"}`}
                     {colunaAtual ? ` · ${colunaAtual.nome}` : ""}
                   </span>
                 </div>

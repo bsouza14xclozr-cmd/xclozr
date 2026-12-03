@@ -12,6 +12,7 @@ type Numero = {
   robo_ligado: boolean;
   conectado_em: string | null;
   provedor?: "evolution" | "oficial";
+  funil_id?: string | null;
   qualidade?: string | null;
 };
 
@@ -339,18 +340,51 @@ export function NumerosCliente() {
   const [qrAberto, setQrAberto] = useState<{ numero: Numero; qr: string | null } | null>(null);
   const [confirmar, setConfirmar] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [funis, setFunis] = useState<{ id: string; nome: string; ativo: boolean; padrao: boolean }[]>([]);
+  const [abAtivo, setAbAtivo] = useState(false);
+
+  useEffect(() => {
+    const sb = createClient();
+    void sb
+      .from("funis")
+      .select("id, nome, ativo, padrao")
+      .order("atualizado_em", { ascending: false })
+      .then(({ data }) => setFunis((data ?? []) as { id: string; nome: string; ativo: boolean; padrao: boolean }[]));
+    void sb
+      .from("testes_ab")
+      .select("id")
+      .eq("ativo", true)
+      .maybeSingle()
+      .then(({ data }) => setAbAtivo(Boolean(data)));
+  }, []);
+
+  async function escolherFunil(n: Numero, funilId: string) {
+    setErro(null);
+    const sb = createClient();
+    const f = funis.find((x) => x.id === funilId);
+    // o robô só usa funil ativo: liga se estiver desligado
+    if (f && !f.ativo) {
+      await sb.from("funis").update({ ativo: true }).eq("id", f.id);
+      setFunis((fs) => fs.map((x) => (x.id === f.id ? { ...x, ativo: true } : x)));
+    }
+    setNumeros((ns) => ns?.map((x) => (x.id === n.id ? { ...x, funil_id: funilId || null } : x)) ?? null);
+    const { error } = await sb.from("numeros").update({ funil_id: funilId || null }).eq("id", n.id);
+    if (error) {
+      setErro("Não consegui salvar o funil desse número.");
+      void carregar();
+    }
+  }
 
   const carregar = useCallback(async () => {
     const { data, error } = await createClient()
       .from("numeros")
-      .select("id, nome, telefone, status, robo_ligado, conectado_em, provedor, qualidade")
+      .select("id, nome, telefone, status, robo_ligado, conectado_em, provedor, qualidade, funil_id")
       .order("criado_em");
     if (error) setErro("Não consegui carregar os números.");
     else setNumeros(data as Numero[]);
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carrega os dados ao abrir a página
     void carregar();
     chamar<StatusEvo>({ acao: "status" })
       .then(setStatus)
@@ -470,6 +504,23 @@ export function NumerosCliente() {
                   <span className={`h-2 w-2 rounded-full ${n.robo_ligado ? "bg-limao" : "bg-suave"}`} />
                   {n.robo_ligado ? "Robô ligado" : "Robô desligado"}
                 </button>
+                <label className="flex items-center gap-1.5 text-xs text-suave">
+                  <span className="sr-only">Funil deste número</span>
+                  <select
+                    value={n.funil_id ?? ""}
+                    onChange={(e) => void escolherFunil(n, e.target.value)}
+                    title="Funil que os leads novos deste número recebem"
+                    className="min-h-9 max-w-[220px] rounded-lg border border-borda bg-fundo px-2 text-xs text-texto focus:border-limao focus:outline-none"
+                  >
+                    <option value="">🧭 Funil: {abAtivo ? "teste A/B / padrão" : "o padrão"}</option>
+                    {funis.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        🧭 {f.nome}
+                        {f.padrao ? " (padrão)" : f.ativo ? "" : " (desligado)"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 {n.status !== "conectado" && n.provedor === "oficial" && (
                   <button
                     type="button"

@@ -2662,9 +2662,10 @@ async function funilPadraoDe(donoId, contato, texto) {
   const store = criarStore(db, donoId);
   const [{ data: funis }, { data: ct }] = await Promise.all([
     db.from("funis").select("id, padrao, entrada").eq("dono_id", donoId).eq("ativo", true).order("padrao", { ascending: false }).order("atualizado_em", { ascending: false }),
-    db.from("contatos").select("meta_ad_id").eq("id", contato.id).maybeSingle()
+    db.from("contatos").select("meta_ad_id, numero_id").eq("id", contato.id).maybeSingle()
   ]);
   const anuncio = ct?.meta_ad_id ?? null;
+  const numeroId = ct?.numero_id ?? null;
   let campanha = null;
   if (anuncio) {
     const { data: ad } = await db.from("meta_anuncios").select("campanha_id").eq("dono_id", donoId).eq("id", anuncio).maybeSingle();
@@ -2678,6 +2679,17 @@ async function funilPadraoDe(donoId, contato, texto) {
       const f = await store.funil(esc.id);
       if (f) {
         console.log(`[motor ${donoId.slice(0, 6)}] funil escolhido por ${esc.motivo}`);
+        return f;
+      }
+    }
+  }
+  if (numeroId) {
+    const { data: num } = await db.from("numeros").select("funil_id").eq("id", numeroId).maybeSingle();
+    const fid = num?.funil_id;
+    if (fid && lista.some((x) => x.id === fid)) {
+      const f = await store.funil(fid);
+      if (f) {
+        console.log(`[motor ${donoId.slice(0, 6)}] funil escolhido pela instância`);
         return f;
       }
     }
