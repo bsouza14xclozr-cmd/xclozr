@@ -143,6 +143,22 @@ async function cron(req: Request) {
   return json({ ok: true, resumo });
 }
 
+// Ação pedida pelo dono fora do painel (ex.: pelo assistente via SQL/pg_net), protegida pelo mesmo segredo do cron
+async function agirInterno(req: Request) {
+  const seg = await segredoRelogio();
+  if (!seg || req.headers.get("x-segredo") !== seg) return json({ erro: "segredo inválido" }, 401);
+  const corpo = await req.json().catch(() => ({}));
+  const donoId = String(corpo.dono_id ?? "");
+  const nivel = String(corpo.nivel) as Nivel;
+  const tipo = String(corpo.tipo) as "pausar" | "ativar" | "orcamento";
+  if (!donoId || !["campanha", "conjunto", "anuncio"].includes(nivel) || !["pausar", "ativar", "orcamento"].includes(tipo)) return json({ erro: "pedido inválido" }, 400);
+  try {
+    return json(await agir(db, donoId, nivel, String(corpo.id ?? ""), tipo, Number(corpo.valor_centavos), "painel", { motivo: String(corpo.motivo ?? "pedido pelo chat do assistente").slice(0, 200) }));
+  } catch (e) {
+    return json({ erro: String((e as Error).message).slice(0, 300) }, 400);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const rota = new URL(req.url).pathname.replace(/^.*\/trafego/, "") || "/";
@@ -150,6 +166,7 @@ Deno.serve(async (req) => {
     if (rota === "/saude") return json({ ok: true, modulo: "trafego" });
     if (rota === "/painel" && req.method === "POST") return await painel(req);
     if (rota === "/cron" && req.method === "POST") return await cron(req);
+    if (rota === "/agir_interno" && req.method === "POST") return await agirInterno(req);
     return json({ erro: "rota não encontrada" }, 404);
   } catch (e) {
     console.error(e);
