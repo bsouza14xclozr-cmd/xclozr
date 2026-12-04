@@ -1,0 +1,1100 @@
+{
+ "nodes": [
+  {
+   "id": "inicio",
+   "type": "bloco",
+   "position": {
+    "x": 0,
+    "y": 200
+   },
+   "data": {
+    "tipo": "inicio",
+    "config": {}
+   }
+  },
+  {
+   "id": "boas_vindas",
+   "type": "bloco",
+   "position": {
+    "x": 340,
+    "y": 200
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 4,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Graça e paz, {nome}! Tudo bem com você? 😇🙏"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Salva meu contato aí pra conseguir receber os arquivos certinho por aqui, tá bom? 💛"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 2,
+       "digitando": true
+      },
+      {
+       "tipo": "imagem",
+       "url": "https://xclozr.vercel.app/funis/prova-biblica/06-kit-mockup.jpg",
+       "legenda": ""
+      },
+      {
+       "tipo": "espera",
+       "segundos": 4,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Vou te mostrar rapidinho como funciona o ENEM Bíblico 2026 e como o material chega pra você. ✨"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Enquanto eu separo tudo, escuta esse áudio rapidinho 👇"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "voz",
+       "texto": "[warmly] Oi, tudo bem? Deixa eu te contar rapidinho... O ENEM Bíblico é uma prova igualzinha à do vestibular, só que com perguntas da Bíblia. São três cadernos, do fácil ao difícil, com gabarito e certificado. [excited] A igreja inteira aprende a Palavra competindo junto, da criança ao avô... é lindo demais de ver! Fica perfeito no culto, na EBD, na célula ou em família."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "apresentacao",
+   "type": "bloco",
+   "position": {
+    "x": 680,
+    "y": 200
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 6,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "📖✍️ *ENEM BÍBLICO 2026*\n\nUma prova igualzinha à do vestibular, só que da Bíblia!\n\n✅ 3 cadernos (fácil, intermediário e difícil) com 50 perguntas inéditas cada\n✅ Cartão-resposta e gabarito\n✅ Músicas inéditas\n✅ Certificado pra todos, com um especial pros campeões\n✅ Serve da criança ao avô: igreja, EBD, célula e família\n✅ Imprime quantas cópias quiser\n🎁 *E ainda vão bônus de presente junto!*"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 4,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "💛 E eu quero fazer diferente com você...\n\nVou te enviar o material *primeiro*, pra você abrir e conferir tudo com calma. Só depois você contribui."
+      },
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Posso te enviar? 😊\n\nResponda *SIM* ou *NÃO*"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "voz",
+       "texto": "[warmly] E olha... eu vou fazer diferente com você: eu te mando o kit completo primeiro, você abre, confere tudo com calma, e só depois contribui com o valor que puder, a partir de dez reais. Pode me responder sim aqui embaixo que eu já te envio, tá?"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "aceite",
+   "type": "bloco",
+   "position": {
+    "x": 1020,
+    "y": 200
+   },
+   "data": {
+    "tipo": "objecoes",
+    "config": {
+     "iaLigada": true,
+     "objecoes": [],
+     "msgReacao": "🙌 Posso te mandar o kit agora? É só responder *SIM*",
+     "esperarMin": 30,
+     "naoEntendeu": "Me responde com *SIM* que eu já te envio o ENEM Bíblico, tá? 💛",
+     "iaInstrucoes": "Você atende quem chama pelo ENEM Bíblico 2026: acolhedor(a), animado(a), com emojis. Explique que a pessoa recebe o kit primeiro e contribui depois. O objetivo é ela responder SIM para receber o material. Frases curtas, sem pressão, sempre terminando com uma pergunta.",
+     "iaConhecimento": "PRODUTO: ENEM Bíblico 2026 — kit digital em PDF: uma prova igualzinha à do vestibular, só que com perguntas da Bíblia. 3 cadernos (fácil, intermediário e difícil) com 50 perguntas inéditas cada, cartão-resposta, gabarito, músicas e certificado para todos (e um especial para os campeões). Serve da criança ao avô: igreja, EBD, célula, ministério infantil, jovens, família. É só imprimir, aplicar e corrigir com o gabarito; imprime quantas cópias quiser. Vão junto bônus em PDF.\n\nCOMO FUNCIONA ESTA OFERTA (contra entrega): a pessoa recebe o kit PRIMEIRO, aqui no WhatsApp, confere com calma e DEPOIS contribui pelo Pix. Contribuição a partir de R$ 10 (sugestões: R$ 10, R$ 15, R$ 20 ou mais; quem escolhe é a pessoa). Depois do comprovante, a pessoa ganha um presente extra (é surpresa: o Plano de Leitura Bíblica de 30 Dias; só revele se perguntarem).\nPIX: chave e-mail bsouza14@gmail.com, titular Bruno de Souza Carvalho. A pessoa manda o comprovante (print) aqui na conversa.\nIMPRESSÃO: não precisa ter impressora, dá para levar o PDF numa papelaria. Não é físico e não vai pelo correio. NÃO PROMETA o que não sabe (personalização, versão impressa, reembolso): diga que vai confirmar com a equipe. Não envie imagens.",
+     "palavrasCompra": "sim, pode, manda, mande, envia, quero, aceito, bora, claro, pode mandar, pode enviar"
+    }
+   }
+  },
+  {
+   "id": "reengaja",
+   "type": "bloco",
+   "position": {
+    "x": 1020,
+    "y": 460
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Oi, {nome}! 🙌 Ainda quer receber o ENEM Bíblico 2026? Te mando primeiro e você contribui depois. É só responder *SIM*! 😊"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "aceite_2",
+   "type": "bloco",
+   "position": {
+    "x": 1360,
+    "y": 460
+   },
+   "data": {
+    "tipo": "objecoes",
+    "config": {
+     "iaLigada": true,
+     "objecoes": [],
+     "msgReacao": "🙌 Posso te mandar o kit agora? É só responder *SIM*",
+     "esperarMin": 1440,
+     "naoEntendeu": "Me responde com *SIM* que eu já te envio o ENEM Bíblico, tá? 💛",
+     "iaInstrucoes": "Você atende quem chama pelo ENEM Bíblico 2026: acolhedor(a), animado(a), com emojis. Explique que a pessoa recebe o kit primeiro e contribui depois. O objetivo é ela responder SIM para receber o material. Frases curtas, sem pressão, sempre terminando com uma pergunta.",
+     "iaConhecimento": "PRODUTO: ENEM Bíblico 2026 — kit digital em PDF: uma prova igualzinha à do vestibular, só que com perguntas da Bíblia. 3 cadernos (fácil, intermediário e difícil) com 50 perguntas inéditas cada, cartão-resposta, gabarito, músicas e certificado para todos (e um especial para os campeões). Serve da criança ao avô: igreja, EBD, célula, ministério infantil, jovens, família. É só imprimir, aplicar e corrigir com o gabarito; imprime quantas cópias quiser. Vão junto bônus em PDF.\n\nCOMO FUNCIONA ESTA OFERTA (contra entrega): a pessoa recebe o kit PRIMEIRO, aqui no WhatsApp, confere com calma e DEPOIS contribui pelo Pix. Contribuição a partir de R$ 10 (sugestões: R$ 10, R$ 15, R$ 20 ou mais; quem escolhe é a pessoa). Depois do comprovante, a pessoa ganha um presente extra (é surpresa: o Plano de Leitura Bíblica de 30 Dias; só revele se perguntarem).\nPIX: chave e-mail bsouza14@gmail.com, titular Bruno de Souza Carvalho. A pessoa manda o comprovante (print) aqui na conversa.\nIMPRESSÃO: não precisa ter impressora, dá para levar o PDF numa papelaria. Não é físico e não vai pelo correio. NÃO PROMETA o que não sabe (personalização, versão impressa, reembolso): diga que vai confirmar com a equipe. Não envie imagens.",
+     "palavrasCompra": "sim, pode, manda, mande, envia, quero, aceito, bora, claro, pode mandar, pode enviar"
+    }
+   }
+  },
+  {
+   "id": "entrega",
+   "type": "bloco",
+   "position": {
+    "x": 1360,
+    "y": 200
+   },
+   "data": {
+    "tipo": "entregar",
+    "config": {
+     "texto": "Prontinho, {nome}! 🙌 Aqui está o seu *ENEM Bíblico 2026* completo 👇",
+     "produtoId": "de0d8e42-419f-4ea8-bb54-aee890ba6eb7"
+    }
+   }
+  },
+  {
+   "id": "bonus_junto",
+   "type": "bloco",
+   "position": {
+    "x": 1700,
+    "y": 200
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "🎁 E também deixei uns presentinhos extras pra você:"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "marca_recebeu",
+   "type": "bloco",
+   "position": {
+    "x": 2040,
+    "y": 200
+   },
+   "data": {
+    "tipo": "acao",
+    "config": {
+     "acoes": [
+      {
+       "tipo": "etiqueta_add",
+       "valor": "recebeu-falta-pagar"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "pede_contribuicao",
+   "type": "bloco",
+   "position": {
+    "x": 2380,
+    "y": 200
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Olha quanta coisa você já recebeu! 💛\n\n📖 3 cadernos com 150 perguntas\n📝 Cartão-resposta e gabarito\n🎵 Músicas\n🏆 Certificados\n🎁 E os bônus"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 4,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Você já pode baixar, imprimir e aplicar quando quiser. ✨"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 4,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "E agora, {nome}, conto com a sua contribuição pra gente continuar criando e enviando materiais como esse. 🙏💛"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "E como forma de agradecimento, assim que você me mandar o comprovante, eu ainda libero um *presente extra* que não foi junto com os outros materiais. 🎁✨"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "voz",
+       "texto": "[warmly] Prontinho! Te mandei tudo aí... Agora é com você: a sua contribuição é o que ajuda a gente a continuar criando esses materiais com tanto carinho. Faz o Pix na chave que eu vou te mandar aqui embaixo e depois me manda o comprovante, tá bom? Deus abençoe!"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "pix",
+   "type": "bloco",
+   "position": {
+    "x": 2720,
+    "y": 200
+   },
+   "data": {
+    "tipo": "pix",
+    "config": {
+     "texto": "Escolha o valor que fizer sentido pra você: 💕\n\n💛 R$ 10 — contribuição básica\n🎁 R$ 15 — contribuição especial\n✨ R$ 20 — contribuição generosa\n🌷 R$ 30 ou mais — pra quem quiser apoiar ainda mais\n\nFaz o Pix na chave abaixo 👇 e depois me manda o comprovante aqui, que eu confiro e já libero o seu presente extra! 🥰",
+     "modoPix": "chave",
+     "botaoPix": false,
+     "expiraMin": 2880,
+     "produtoId": "de0d8e42-419f-4ea8-bb54-aee890ba6eb7",
+     "esperarMin": 20,
+     "chaveWhatsApp": "bsouza14@gmail.com",
+     "nomeRecebedor": "Bruno de Souza Carvalho",
+     "msgComprovante": "Conseguiu fazer o Pix, {nome}? 🙏 Se já contribuiu, me manda o print do comprovante aqui que eu já libero o seu presente extra! 🎁",
+     "aceitaValorMaior": true,
+     "esperarComprovanteMin": 40
+    }
+   }
+  },
+  {
+   "id": "marca_comprador",
+   "type": "bloco",
+   "position": {
+    "x": 3060,
+    "y": 100
+   },
+   "data": {
+    "tipo": "acao",
+    "config": {
+     "acoes": [
+      {
+       "tipo": "etiqueta_add",
+       "valor": "comprou-prova-biblica"
+      },
+      {
+       "tipo": "etiqueta_remover",
+       "valor": "recebeu-falta-pagar"
+      },
+      {
+       "tipo": "etiqueta_remover",
+       "valor": "pix-pendente"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "presente_extra",
+   "type": "bloco",
+   "position": {
+    "x": 3400,
+    "y": 100
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Recebi! Muito obrigado pela sua contribuição, {nome}! 🥰💛\n\nComo prometido, aqui está o seu *presente extra*: o *Plano de Leitura Bíblica de 30 Dias* 📖🎁"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "entrega_presente",
+   "type": "bloco",
+   "position": {
+    "x": 3570,
+    "y": -80
+   },
+   "data": {
+    "tipo": "entregar",
+    "config": {
+     "texto": "📖 Plano de Leitura Bíblica de 30 Dias 👇",
+     "produtoId": "e9b9788b-0442-40ef-b1d7-50fc88b71134"
+    }
+   }
+  },
+  {
+   "id": "espera_upsell",
+   "type": "bloco",
+   "position": {
+    "x": 3740,
+    "y": 100
+   },
+   "data": {
+    "tipo": "esperar",
+    "config": {
+     "unidade": "minutos",
+     "quantidade": 3,
+     "cancelaSeResponder": false
+    }
+   }
+  },
+  {
+   "id": "upsell_intro",
+   "type": "bloco",
+   "position": {
+    "x": 4080,
+    "y": 100
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Ah, {nome}, antes de você ir... 💛\n\nJá que você gosta de levar a Palavra pras pessoas, deixa eu te mostrar outro material que está fazendo muito sucesso nas igrejas:"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 2,
+       "digitando": true
+      },
+      {
+       "tipo": "imagem",
+       "url": "https://xclozr.vercel.app/funis/cartinhas/ce-01-anuncio.jpg",
+       "legenda": "💌 Cartinhas da Esperança"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "upsell",
+   "type": "bloco",
+   "position": {
+    "x": 4420,
+    "y": 100
+   },
+   "data": {
+    "tipo": "upsell",
+    "config": {
+     "texto": "São *54 cartinhas* com mensagens e versículos de fé, paz, coragem e esperança, prontas pra imprimir, recortar e colocar numa cestinha. 💛\n\n✅ Perfeitas pra igreja, célula, recepção e pra presentear\n✅ Imprime quantas vezes quiser\n\nTudo por *R$ 10,00*, e chega aqui na hora. Quer que eu te mande o Pix? É só responder *SIM* 😊",
+     "produtoId": "b2ce530c-328c-4055-996d-ea0e172fd6cc",
+     "esperarMin": 30,
+     "palavrasSim": "sim, quero, manda, bora, pode, gera, aceito, claro, ok, quero sim"
+    }
+   }
+  },
+  {
+   "id": "pix_upsell",
+   "type": "bloco",
+   "position": {
+    "x": 4760,
+    "y": 100
+   },
+   "data": {
+    "tipo": "pix",
+    "config": {
+     "texto": "Oba! 🙌 Aqui está o Pix de *R$ 10,00* das Cartinhas da Esperança 👇\n\nDepois é só me mandar o comprovante aqui, que eu confiro e já te envio as cartinhas! 💛",
+     "modoPix": "chave",
+     "botaoPix": false,
+     "expiraMin": 1440,
+     "produtoId": "b2ce530c-328c-4055-996d-ea0e172fd6cc",
+     "esperarMin": 30,
+     "chaveWhatsApp": "bsouza14@gmail.com",
+     "nomeRecebedor": "Bruno de Souza Carvalho",
+     "esperarComprovanteMin": 30
+    }
+   }
+  },
+  {
+   "id": "entrega_upsell",
+   "type": "bloco",
+   "position": {
+    "x": 5100,
+    "y": 20
+   },
+   "data": {
+    "tipo": "entregar",
+    "config": {
+     "texto": "Pagamento confirmado! 🙏 Aqui estão as suas *54 Cartinhas da Esperança* 👇 💛",
+     "produtoId": "b2ce530c-328c-4055-996d-ea0e172fd6cc"
+    }
+   }
+  },
+  {
+   "id": "lembrete_upsell",
+   "type": "bloco",
+   "position": {
+    "x": 5100,
+    "y": 220
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "texto",
+       "texto": "O Pix das Cartinhas continua aqui em cima, tá? 😉 Se não for o momento, sem problema nenhum. Aproveite o seu ENEM Bíblico! 🙌"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "marca_pendente",
+   "type": "bloco",
+   "position": {
+    "x": 3060,
+    "y": 420
+   },
+   "data": {
+    "tipo": "acao",
+    "config": {
+     "acoes": [
+      {
+       "tipo": "etiqueta_add",
+       "valor": "pix-pendente"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "lembrete_1",
+   "type": "bloco",
+   "position": {
+    "x": 3400,
+    "y": 420
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Conseguiu baixar os arquivos direitinho, {nome}? 💛\n\nAssim que fizer a contribuição, me manda o comprovante pra eu confirmar por aqui e liberar o seu presente extra. 🎁"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "espera_3h",
+   "type": "bloco",
+   "position": {
+    "x": 3740,
+    "y": 420
+   },
+   "data": {
+    "tipo": "esperar",
+    "config": {
+     "unidade": "minutos",
+     "quantidade": 120,
+     "cancelaSeResponder": false,
+     "soDeDia": true
+    }
+   }
+  },
+  {
+   "id": "cond_3h",
+   "type": "bloco",
+   "position": {
+    "x": 4080,
+    "y": 420
+   },
+   "data": {
+    "tipo": "condicao",
+    "config": {
+     "logica": "todas",
+     "regras": [
+      {
+       "tipo": "pix_pendente",
+       "valor": "",
+       "operador": "sim"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "lembrete_2",
+   "type": "bloco",
+   "position": {
+    "x": 4420,
+    "y": 420
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Dia corrido, né, {nome}? 🙏 Quando puder, me envia o comprovante. 💛"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "espera_c3",
+   "type": "bloco",
+   "position": {
+    "x": 4760,
+    "y": 420
+   },
+   "data": {
+    "tipo": "esperar",
+    "config": {
+     "unidade": "minutos",
+     "quantidade": 240,
+     "cancelaSeResponder": false,
+     "soDeDia": true
+    }
+   }
+  },
+  {
+   "id": "cond_c3",
+   "type": "bloco",
+   "position": {
+    "x": 5100,
+    "y": 420
+   },
+   "data": {
+    "tipo": "condicao",
+    "config": {
+     "logica": "todas",
+     "regras": [
+      {
+       "tipo": "pix_pendente",
+       "valor": "",
+       "operador": "sim"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "cobranca_3",
+   "type": "bloco",
+   "position": {
+    "x": 5440,
+    "y": 420
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Oi, {nome}! Passando pra confirmar a sua contribuição. 🥰\n\nO ENEM Bíblico 2026 completo já está com você, e o valor mínimo é só R$ 10.\n\nSegue o Pix 👇\n\n*Nome:* Bruno de Souza Carvalho\n*Chave Pix (e-mail):* bsouza14@gmail.com"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "espera_c4",
+   "type": "bloco",
+   "position": {
+    "x": 5780,
+    "y": 420
+   },
+   "data": {
+    "tipo": "esperar",
+    "config": {
+     "unidade": "minutos",
+     "quantidade": 720,
+     "cancelaSeResponder": false,
+     "soDeDia": true
+    }
+   }
+  },
+  {
+   "id": "cond_c4",
+   "type": "bloco",
+   "position": {
+    "x": 6120,
+    "y": 420
+   },
+   "data": {
+    "tipo": "condicao",
+    "config": {
+     "logica": "todas",
+     "regras": [
+      {
+       "tipo": "pix_pendente",
+       "valor": "",
+       "operador": "sim"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "cobranca_4",
+   "type": "bloco",
+   "position": {
+    "x": 6460,
+    "y": 420
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "voz",
+       "texto": "[warmly] Oi, {nome}! Só passando aqui rapidinho... Você já recebeu o ENEM Bíblico e os presentinhos, né? Só tá faltando a sua contribuição pra gente concluir certinho. Pode ser a partir de dez reais, do jeito que você puder. Assim que fizer, me manda o comprovante que eu te libero o presente extra. Deus abençoe!"
+      },
+      {
+       "tipo": "espera",
+       "segundos": 4,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "Só falta a sua contribuição pra concluirmos certinho. 🙏\n\nVocê já recebeu o ENEM Bíblico 2026 e pode aplicar hoje mesmo.\n\nSegue o Pix 👇\n\n*Nome:* Bruno de Souza Carvalho\n*Chave Pix (e-mail):* bsouza14@gmail.com"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "espera_c5",
+   "type": "bloco",
+   "position": {
+    "x": 6800,
+    "y": 420
+   },
+   "data": {
+    "tipo": "esperar",
+    "config": {
+     "unidade": "minutos",
+     "quantidade": 600,
+     "cancelaSeResponder": false,
+     "soDeDia": true
+    }
+   }
+  },
+  {
+   "id": "cond_c5",
+   "type": "bloco",
+   "position": {
+    "x": 7140,
+    "y": 420
+   },
+   "data": {
+    "tipo": "condicao",
+    "config": {
+     "logica": "todas",
+     "regras": [
+      {
+       "tipo": "pix_pendente",
+       "valor": "",
+       "operador": "sim"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "cobranca_5",
+   "type": "bloco",
+   "position": {
+    "x": 7480,
+    "y": 420
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "espera",
+       "segundos": 3,
+       "digitando": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "{nome}, acho que você acabou esquecendo de concluir. 💛\n\nComo eu entrego o material primeiro, dependo da colaboração de cada pessoa pra continuar com o projeto.\n\nVocê consegue concluir os R$ 10 agora?"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "expirou",
+   "type": "bloco",
+   "position": {
+    "x": 3060,
+    "y": 640
+   },
+   "data": {
+    "tipo": "mensagem",
+    "config": {
+     "itens": [
+      {
+       "tipo": "texto",
+       "texto": "{nome}, ficou faltando só a sua contribuição do ENEM Bíblico 💛 Quando puder, é só fazer o Pix na chave *bsouza14@gmail.com* e me mandar o comprovante. Deus abençoe! 🙏"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "e_inicio_seguir_boas_vindas",
+   "source": "inicio",
+   "target": "boas_vindas",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_boas_vindas_seguir_apresentacao",
+   "source": "boas_vindas",
+   "target": "apresentacao",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_apresentacao_seguir_aceite",
+   "source": "apresentacao",
+   "target": "aceite",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_aceite_sem_resposta_reengaja",
+   "source": "aceite",
+   "target": "reengaja",
+   "sourceHandle": "sem_resposta",
+   "targetHandle": null
+  },
+  {
+   "id": "e_reengaja_seguir_aceite_2",
+   "source": "reengaja",
+   "target": "aceite_2",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_aceite_comprar_entrega",
+   "source": "aceite",
+   "target": "entrega",
+   "sourceHandle": "comprar",
+   "targetHandle": null
+  },
+  {
+   "id": "e_aceite_2_comprar_entrega",
+   "source": "aceite_2",
+   "target": "entrega",
+   "sourceHandle": "comprar",
+   "targetHandle": null
+  },
+  {
+   "id": "e_entrega_seguir_bonus_junto",
+   "source": "entrega",
+   "target": "bonus_junto",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_bonus_junto_seguir_marca_recebeu",
+   "source": "bonus_junto",
+   "target": "marca_recebeu",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_marca_recebeu_seguir_pede_contribuicao",
+   "source": "marca_recebeu",
+   "target": "pede_contribuicao",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_pede_contribuicao_seguir_pix",
+   "source": "pede_contribuicao",
+   "target": "pix",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_pix_pagou_marca_comprador",
+   "source": "pix",
+   "target": "marca_comprador",
+   "sourceHandle": "pagou",
+   "targetHandle": null
+  },
+  {
+   "id": "e_marca_comprador_seguir_presente_extra",
+   "source": "marca_comprador",
+   "target": "presente_extra",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_presente_extra_seguir_entrega_presente",
+   "source": "presente_extra",
+   "target": "entrega_presente",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_entrega_presente_seguir_espera_upsell",
+   "source": "entrega_presente",
+   "target": "espera_upsell",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_espera_upsell_seguir_upsell_intro",
+   "source": "espera_upsell",
+   "target": "upsell_intro",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_upsell_intro_seguir_upsell",
+   "source": "upsell_intro",
+   "target": "upsell",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_upsell_aceitou_pix_upsell",
+   "source": "upsell",
+   "target": "pix_upsell",
+   "sourceHandle": "aceitou",
+   "targetHandle": null
+  },
+  {
+   "id": "e_pix_upsell_pagou_entrega_upsell",
+   "source": "pix_upsell",
+   "target": "entrega_upsell",
+   "sourceHandle": "pagou",
+   "targetHandle": null
+  },
+  {
+   "id": "e_pix_upsell_nao_pagou_lembrete_upsell",
+   "source": "pix_upsell",
+   "target": "lembrete_upsell",
+   "sourceHandle": "nao_pagou",
+   "targetHandle": null
+  },
+  {
+   "id": "e_pix_nao_pagou_marca_pendente",
+   "source": "pix",
+   "target": "marca_pendente",
+   "sourceHandle": "nao_pagou",
+   "targetHandle": null
+  },
+  {
+   "id": "e_marca_pendente_seguir_lembrete_1",
+   "source": "marca_pendente",
+   "target": "lembrete_1",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_pix_expirou_expirou",
+   "source": "pix",
+   "target": "expirou",
+   "sourceHandle": "expirou",
+   "targetHandle": null
+  },
+  {
+   "id": "e_lembrete_1_seguir_espera_3h",
+   "source": "lembrete_1",
+   "target": "espera_3h",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_espera_3h_seguir_cond_3h",
+   "source": "espera_3h",
+   "target": "cond_3h",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_cond_3h_sim_lembrete_2",
+   "source": "cond_3h",
+   "target": "lembrete_2",
+   "sourceHandle": "sim",
+   "targetHandle": null
+  },
+  {
+   "id": "e_lembrete_2_seguir_espera_c3",
+   "source": "lembrete_2",
+   "target": "espera_c3",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_espera_c3_seguir_cond_c3",
+   "source": "espera_c3",
+   "target": "cond_c3",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_cond_c3_sim_cobranca_3",
+   "source": "cond_c3",
+   "target": "cobranca_3",
+   "sourceHandle": "sim",
+   "targetHandle": null
+  },
+  {
+   "id": "e_cobranca_3_seguir_espera_c4",
+   "source": "cobranca_3",
+   "target": "espera_c4",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_espera_c4_seguir_cond_c4",
+   "source": "espera_c4",
+   "target": "cond_c4",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_cond_c4_sim_cobranca_4",
+   "source": "cond_c4",
+   "target": "cobranca_4",
+   "sourceHandle": "sim",
+   "targetHandle": null
+  },
+  {
+   "id": "e_cobranca_4_seguir_espera_c5",
+   "source": "cobranca_4",
+   "target": "espera_c5",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_espera_c5_seguir_cond_c5",
+   "source": "espera_c5",
+   "target": "cond_c5",
+   "sourceHandle": "seguir",
+   "targetHandle": null
+  },
+  {
+   "id": "e_cond_c5_sim_cobranca_5",
+   "source": "cond_c5",
+   "target": "cobranca_5",
+   "sourceHandle": "sim",
+   "targetHandle": null
+  }
+ ]
+}
