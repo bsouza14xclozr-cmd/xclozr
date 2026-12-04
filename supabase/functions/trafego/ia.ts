@@ -73,10 +73,36 @@ export async function perguntarIA(cfg: ConfigIA, sistema: string, usuario: strin
 export function extrairJson<T>(t: string): T | null {
   const ini = t.indexOf("{");
   const fim = t.lastIndexOf("}");
-  if (ini < 0 || fim <= ini) return null;
-  try {
-    return JSON.parse(t.slice(ini, fim + 1)) as T;
-  } catch {
-    return null;
+  if (ini >= 0 && fim > ini) {
+    try {
+      return JSON.parse(t.slice(ini, fim + 1)) as T;
+    } catch {
+      // segue para o conserto abaixo
+    }
   }
+  return consertarJson(t) as T | null;
+}
+
+/** Recupera o que der de um JSON cortado no meio (a IA estourou o limite de tokens): textos soltos e objetos completos. */
+function consertarJson(t: string): Record<string, unknown> | null {
+  const texto = (chave: string) => {
+    const m = t.match(new RegExp(`"${chave}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+    if (!m) return undefined;
+    try {
+      return JSON.parse(`"${m[1]}"`) as string;
+    } catch {
+      return m[1];
+    }
+  };
+  const resumo = texto("resumo");
+  if (!resumo) return null;
+  const recomendacoes: unknown[] = [];
+  for (const m of t.matchAll(/\{[^{}]*"nivel"[^{}]*\}/g)) {
+    try {
+      recomendacoes.push(JSON.parse(m[0]));
+    } catch {
+      // objeto incompleto: ignora
+    }
+  }
+  return { resumo, recomendacoes, revisao_regras: texto("revisao_regras") };
 }

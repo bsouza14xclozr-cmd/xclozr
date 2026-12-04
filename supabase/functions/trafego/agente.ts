@@ -96,7 +96,7 @@ export async function rodarAgente(db: SupabaseClient, donoId: string, manual = f
 
   let resposta: RespostaAgente | null;
   try {
-    const r = await perguntarIA(ia, sistema, usuario, 3000);
+    const r = await perguntarIA(ia, sistema, usuario, 6000);
     resposta = extrairJson<RespostaAgente>(r.texto);
     await db.from("ia_uso").insert({ dono_id: donoId, provedor: ia.provedor, modelo: ia.modelo, tokens_entrada: r.entrada, tokens_saida: r.saida });
   } catch (e) {
