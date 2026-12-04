@@ -2370,11 +2370,13 @@ async function conferirComprovante(d, donoId, c, dados) {
   }
   let chave = "";
   let recebedor = "";
+  let aceitaMaior = false;
   if (c.pix_ativo && c.funil_id) {
     const funil = await ctx.store.funil(c.pix_ativo.funil_id);
     const cfgPix = funil?.grafo.nodes.find((n) => n.id === c.pix_ativo.bloco)?.data.config;
     chave = String(cfgPix?.chaveWhatsApp ?? "");
     recebedor = String(cfgPix?.nomeRecebedor ?? "");
+    aceitaMaior = Boolean(cfgPix?.aceitaValorMaior);
   }
   let esperados = pg ? [pg.valor_centavos] : [];
   if (!pg) {
@@ -2386,7 +2388,7 @@ async function conferirComprovante(d, donoId, c, dados) {
     const { data: u } = await d.db.from("pagamentos").select("id").eq("dono_id", donoId).eq("gateway", "chave").eq("gateway_id", leitura.id_transacao).limit(1);
     usado = Boolean(u?.length);
   }
-  const problemas = problemasDoComprovante(leitura, { esperados, chave, recebedor, usado, agora: /* @__PURE__ */ new Date() });
+  const problemas = problemasDoComprovante(leitura, { esperados, chave, recebedor, usado, agora: /* @__PURE__ */ new Date(), aceitaMaior });
   if (!problemas.length) return registrarPago(d, ctx, donoId, c, "chave", leitura.id_transacao, leitura.valor_centavos);
   if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro e te respondo, tá?");
   await ctx.store.avisarDono(
@@ -2411,7 +2413,7 @@ function nomeBate(lido, esperado) {
 function problemasDoComprovante(l, o) {
   const p = [];
   if (l.suspeito) p.push(`parece editado ou incompleto${l.motivo ? ` (${l.motivo})` : ""}`);
-  if (!l.valor_centavos || !o.esperados.some((v) => Math.abs(v - l.valor_centavos) <= 1))
+  if (!l.valor_centavos || !o.esperados.some((v) => Math.abs(v - l.valor_centavos) <= 1 || o.aceitaMaior && l.valor_centavos >= v - 1))
     p.push(`valor ${l.valor_centavos ? brl2(l.valor_centavos) : "não lido"} diferente do cobrado${o.esperados.length === 1 ? ` (${brl2(o.esperados[0])})` : ""}`);
   if (!l.data_hora) p.push("sem data no comprovante");
   else {
@@ -2449,8 +2451,8 @@ async function registrarPago(d, ctx, donoId, c, gateway2, gatewayId, valor) {
   Object.assign(c, { campos, robo_ativo: true });
   if (c.pix_ativo) {
     const { data: pg } = await d.db.from("pagamentos").select("id, valor_centavos").eq("id", c.pix_ativo.pagamento_id).maybeSingle();
-    if (pg && Math.abs(pg.valor_centavos - valor) <= 1) {
-      await d.db.from("pagamentos").update({ gateway: gateway2, gateway_id: gatewayId }).eq("id", pg.id);
+    if (pg && valor >= pg.valor_centavos - 1) {
+      await d.db.from("pagamentos").update({ gateway: gateway2, gateway_id: gatewayId, valor_centavos: Math.max(valor, pg.valor_centavos) }).eq("id", pg.id);
       await d.db.from("pagamentos").update({ status: "pago", pago_em: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", pg.id).eq("status", "pendente");
       await pixPago(ctx, c, pg.id);
       return;

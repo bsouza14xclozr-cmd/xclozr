@@ -430,6 +430,12 @@ export const BLOCOS: Record<TipoBloco, BlocoDef> = {
       },
       { tipo: "textarea", chave: "msgComprovante", rotulo: "Pedir o comprovante (modo chave, quando não pagar no tempo acima)", placeholder: "Conseguiu fazer o Pix? 🙏 Se já pagou, me manda o print do comprovante aqui que eu já te libero o material!", variaveis: true },
       { tipo: "numero", chave: "esperarComprovanteMin", rotulo: "Depois de pedir o comprovante, seguir para “Não pagou ainda” em", min: 1, sufixo: "minutos" },
+      {
+        tipo: "booleano",
+        chave: "aceitaValorMaior",
+        rotulo: "💛 Contribuição livre: aceitar comprovante do valor do produto ou MAIS (modo chave)",
+        dica: "Para contra entrega com contribuição (R$10, R$15, R$20…). O valor pago de verdade entra no faturamento.",
+      },
     ],
     padrao: () => ({ produtoId: "", texto: "", esperarMin: 15, expiraMin: 1440 }),
     saidas: () => [
