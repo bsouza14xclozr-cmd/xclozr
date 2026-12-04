@@ -315,12 +315,24 @@ export async function iniciar(ctx: Ctx, c: Contato, funil: Funil, primeiraMensag
 }
 
 /** Anda pelo funil a partir de um bloco até precisar esperar ou acabar. */
+/** Tempo máximo de uma rodada seguida do funil. A função do servidor é encerrada por volta de 1,5 a 2 min;
+ *  passando disso, a rodada para entre dois blocos e o relógio continua dali em seguida. */
+const RODADA_MS = 55_000;
+
 export async function executarDesde(ctx: Ctx, c: Contato, funilInicial: Funil, blocoId: string | null, ultimaMensagem: string) {
   let funil = funilInicial;
   let atual = blocoId;
+  const inicio = Date.now();
   for (let passo = 0; atual && passo < MAX_PASSOS; passo++) {
     const n = no(funil, atual);
     if (!n) break;
+    if (passo > 0 && Date.now() - inicio > RODADA_MS) {
+      const t = token();
+      await patch(ctx, c, { bloco_atual: n.id, aguardando: { bloco: n.id, tipo: "esperar", token: t, tentativas: 0, cancelaSeResponder: false } });
+      await ctx.store.agendar(c, "continuar", ctx.store.agora(), { bloco: n.id, token: t, funil_id: funil.id });
+      ctx.log?.(`rodada longa: continua no bloco ${n.id} pelo relógio`);
+      return;
+    }
     await patch(ctx, c, { bloco_atual: n.id, aguardando: null });
     const r = await executarBloco(ctx, c, funil, n, ultimaMensagem);
 
@@ -930,6 +942,16 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
 /** Uma tarefa com hora marcada venceu. */
 export async function executarAgendamento(ctx: Ctx, c: Contato, tipo: string, dados: Record<string, any>) {
   if (!c.funil_id && !dados.funil_id) return;
+
+  // continuação de uma rodada que passou do tempo (ver RODADA_MS)
+  if (tipo === "continuar") {
+    if (!c.aguardando || c.aguardando.token !== dados.token || !c.robo_ativo) return;
+    const funil = await ctx.store.funil(String(dados.funil_id ?? c.funil_id));
+    if (!funil) return;
+    await patch(ctx, c, { aguardando: null });
+    await executarDesde(ctx, c, funil, String(dados.bloco), "");
+    return;
+  }
 
   if (tipo === "pix_nao_pagou" || tipo === "pix_expirou") {
     if (!c.pix_ativo || c.pix_ativo.pagamento_id !== dados.pagamento_id) return; // já pagou ou outro Pix

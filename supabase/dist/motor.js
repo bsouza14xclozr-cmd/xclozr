@@ -150,12 +150,21 @@ async function iniciar(ctx, c, funil, primeiraMensagem = "") {
   }
   await executarDesde(ctx, c, funil, primeiro, "");
 }
+var RODADA_MS = 55e3;
 async function executarDesde(ctx, c, funilInicial, blocoId, ultimaMensagem) {
   let funil = funilInicial;
   let atual = blocoId;
+  const inicio = Date.now();
   for (let passo = 0; atual && passo < MAX_PASSOS; passo++) {
     const n = no(funil, atual);
     if (!n) break;
+    if (passo > 0 && Date.now() - inicio > RODADA_MS) {
+      const t = token();
+      await patch(ctx, c, { bloco_atual: n.id, aguardando: { bloco: n.id, tipo: "esperar", token: t, tentativas: 0, cancelaSeResponder: false } });
+      await ctx.store.agendar(c, "continuar", ctx.store.agora(), { bloco: n.id, token: t, funil_id: funil.id });
+      ctx.log?.(`rodada longa: continua no bloco ${n.id} pelo relógio`);
+      return;
+    }
     await patch(ctx, c, { bloco_atual: n.id, aguardando: null });
     const r = await executarBloco(ctx, c, funil, n, ultimaMensagem);
     if ("espera" in r) {
@@ -680,6 +689,14 @@ ${lista}`);
 }
 async function executarAgendamento(ctx, c, tipo, dados) {
   if (!c.funil_id && !dados.funil_id) return;
+  if (tipo === "continuar") {
+    if (!c.aguardando || c.aguardando.token !== dados.token || !c.robo_ativo) return;
+    const funil2 = await ctx.store.funil(String(dados.funil_id ?? c.funil_id));
+    if (!funil2) return;
+    await patch(ctx, c, { aguardando: null });
+    await executarDesde(ctx, c, funil2, String(dados.bloco), "");
+    return;
+  }
   if (tipo === "pix_nao_pagou" || tipo === "pix_expirou") {
     if (!c.pix_ativo || c.pix_ativo.pagamento_id !== dados.pagamento_id) return;
     const funil2 = await ctx.store.funil(c.pix_ativo.funil_id);
