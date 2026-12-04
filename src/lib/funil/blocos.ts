@@ -581,6 +581,7 @@ export const BLOCOS: Record<TipoBloco, BlocoDef> = {
         ],
       },
       { tipo: "booleano", chave: "cancelaSeResponder", rotulo: "Cancelar a espera se o cliente responder" },
+      { tipo: "booleano", chave: "soDeDia", rotulo: "🌙 Não mandar de madrugada", dica: "Se a espera terminar entre 21h e 8h, o funil segue às 8h do dia seguinte." },
     ],
     padrao: () => ({ quantidade: 15, unidade: "minutos", cancelaSeResponder: false }),
     saidas: () => SEGUIR,

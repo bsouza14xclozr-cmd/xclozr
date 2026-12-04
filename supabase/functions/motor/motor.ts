@@ -207,6 +207,18 @@ function minutos(n: unknown, padrao: number) {
   return Number.isFinite(v) && v > 0 ? v : padrao;
 }
 
+/** Se o fim da espera cair entre 21h e 8h (horário de Brasília), empurra para 8h–8h30 do dia seguinte. */
+export function ajustarParaDia(agora: Date, min: number, inicio = 8, fim = 21) {
+  const alvo = addMin(agora, min);
+  const br = new Date(alvo.getTime() - 3 * 3_600_000); // UTC-3
+  const h = br.getUTCHours();
+  if (h >= inicio && h < fim) return min;
+  const dia = new Date(br);
+  if (h >= fim) dia.setUTCDate(dia.getUTCDate() + 1);
+  dia.setUTCHours(inicio, Math.floor(Math.random() * 30), 0, 0);
+  return Math.max(min, (dia.getTime() + 3 * 3_600_000 - agora.getTime()) / 60_000);
+}
+
 function addMin(d: Date, min: number) {
   return new Date(d.getTime() + min * 60_000);
 }
@@ -437,7 +449,8 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
 
     case "esperar": {
       const mult: Record<string, number> = { segundos: 1 / 60, minutos: 1, horas: 60, dias: 1440 };
-      const min = (Number(cfg.quantidade) || 1) * (mult[cfg.unidade] ?? 1);
+      let min = (Number(cfg.quantidade) || 1) * (mult[cfg.unidade] ?? 1);
+      if (cfg.soDeDia) min = ajustarParaDia(ctx.store.agora(), min);
       return esperarResposta(ctx, c, n, "esperar", min, { cancelaSeResponder: Boolean(cfg.cancelaSeResponder) });
     }
 

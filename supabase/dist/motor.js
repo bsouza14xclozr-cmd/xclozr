@@ -71,6 +71,16 @@ function minutos(n, padrao) {
   const v = Number(n);
   return Number.isFinite(v) && v > 0 ? v : padrao;
 }
+function ajustarParaDia(agora, min, inicio = 8, fim = 21) {
+  const alvo = addMin(agora, min);
+  const br = new Date(alvo.getTime() - 3 * 36e5);
+  const h = br.getUTCHours();
+  if (h >= inicio && h < fim) return min;
+  const dia = new Date(br);
+  if (h >= fim) dia.setUTCDate(dia.getUTCDate() + 1);
+  dia.setUTCHours(inicio, Math.floor(Math.random() * 30), 0, 0);
+  return Math.max(min, (dia.getTime() + 3 * 36e5 - agora.getTime()) / 6e4);
+}
 function addMin(d, min) {
   return new Date(d.getTime() + min * 6e4);
 }
@@ -254,7 +264,8 @@ async function executarBloco(ctx, c, funil, n, ultimaMensagem) {
     }
     case "esperar": {
       const mult = { segundos: 1 / 60, minutos: 1, horas: 60, dias: 1440 };
-      const min = (Number(cfg.quantidade) || 1) * (mult[cfg.unidade] ?? 1);
+      let min = (Number(cfg.quantidade) || 1) * (mult[cfg.unidade] ?? 1);
+      if (cfg.soDeDia) min = ajustarParaDia(ctx.store.agora(), min);
       return esperarResposta(ctx, c, n, "esperar", min, { cancelaSeResponder: Boolean(cfg.cancelaSeResponder) });
     }
     case "condicao": {
