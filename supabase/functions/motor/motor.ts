@@ -877,6 +877,11 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
       // Atendente IA na 1ª mensagem: a do anúncio vem pronta ("Quero o caderno fácil"), então a IA sempre explica antes de oferecer o Pix
       const primeiraDoAtendente = Boolean(ag.atendente) && ag.tentativas === 0 && Boolean(ctx.ia);
       const temIA = Boolean((cfg.iaLigada || ag.atendente) && ctx.ia);
+      // "só tenho dinheiro amanhã": combina e agenda o lembrete para as 9h do dia seguinte
+      if (!op.atrasada && (await combinarDepois(ctx, c, funil, texto, cfg))) {
+        await patch(ctx, c, { aguardando: { ...ag, tentativas: ag.tentativas + 1 } });
+        return;
+      }
       if (
         !primeiraDoAtendente &&
         !negou(texto) &&
@@ -953,6 +958,19 @@ export async function executarAgendamento(ctx: Ctx, c: Contato, tipo: string, da
     return;
   }
 
+  // lembrete combinado ("só tenho dinheiro amanhã")
+  if (tipo === "lembrete_amanha") {
+    if (!c.robo_ativo || (await ctx.store.jaComprou(c))) return;
+    const nome = c.nome ? `, ${c.nome.split(" ")[0]}` : "";
+    const chave = c.pix_ativo ? String(c.campos.__chave_pix ?? "") : "";
+    const padrao = chave
+      ? `Bom dia${nome}! ☀️💛 Passando como a gente combinou ontem.\n\nSe já puder, é só fazer o Pix na chave:\n${chave}\n\nPagou, me manda o print do comprovante que eu te envio na hora! 🥰`
+      : `Bom dia${nome}! ☀️💛 Passando como a gente combinou ontem. Quer que eu te mande o Pix agora pra você garantir o seu?`;
+    const msg = typeof dados.msg === "string" && dados.msg ? preencher(dados.msg.replace("{, nome}", nome).replace("{chave}", chave), c) : padrao;
+    await enviarTexto(ctx, c, msg);
+    return;
+  }
+
   if (tipo === "pix_nao_pagou" || tipo === "pix_expirou") {
     if (!c.pix_ativo || c.pix_ativo.pagamento_id !== dados.pagamento_id) return; // já pagou ou outro Pix
     const funil = await ctx.store.funil(c.pix_ativo.funil_id);
@@ -964,6 +982,8 @@ export async function executarAgendamento(ctx: Ctx, c: Contato, tipo: string, da
       await evento(ctx, c, "pix_expirou");
     }
     if (!c.robo_ativo) return;
+    // já combinou de pagar amanhã: não cobra antes da hora (o lembrete das 9h cuida)
+    if (tipo === "pix_nao_pagou" && c.campos.__amanha) return;
     // Pix pela chave do WhatsApp: antes dos lembretes, pede o comprovante (a IA confere quando chegar)
     if (tipo === "pix_nao_pagou" && c.campos.__chave_pix && !c.campos.__pediu_comprovante) {
       const cfgPix = no(funil, dados.bloco)?.data.config ?? {};
@@ -1076,8 +1096,37 @@ function configIAObjecoes(cfg: Config, atendente = false): Config {
 }
 
 /** Cliente escreveu com o Pix já enviado (sem bloco esperando resposta): tira a dúvida e lembra do Pix. */
+/* ---------------- "Só tenho dinheiro amanhã" ---------------- */
+const RE_DEPOIS = /\b(amanha|dia do pagamento|quando (eu )?receber|depois do pagamento|semana que vem|segunda|terca|quarta|quinta|sexta|sabado|domingo|fim do mes|mes que vem|no dia \d+)\b/;
+/** O cliente disse que só consegue pagar depois (amanhã, quando receber...). */
+export function adiaPagamento(texto: string) {
+  const t = normalizar(texto);
+  // "não vou conseguir hoje", "hoje não dá"
+  if (/\bhoje\b/.test(t) && /\bnao\b/.test(t) && !/nao (quero|tenho interesse)/.test(t)) return true;
+  if (!RE_DEPOIS.test(t)) return false;
+  // "chega amanhã?" é dúvida de prazo, não adiamento
+  return !/\?\s*$/.test(texto.trim()) || /so (tenho|consigo|posso)|nao (tenho|consigo|posso)|sem dinheiro|pagar/.test(t);
+}
+/** Próximas 9h no horário de Brasília (UTC-3), no dia seguinte. */
+export function amanhaNove(agora: Date) {
+  const br = new Date(agora.getTime() - 3 * 3600_000);
+  return new Date(Date.UTC(br.getUTCFullYear(), br.getUTCMonth(), br.getUTCDate() + 1, 12, 0, 0));
+}
+/** Combina de chamar amanhã cedo e agenda o lembrete (uma vez por contato). */
+async function combinarDepois(ctx: Ctx, c: Contato, funil: Funil, texto: string, cfg: Record<string, any>) {
+  if (!adiaPagamento(texto) || c.campos.__amanha) return false;
+  const quando = amanhaNove(ctx.store.agora());
+  await patch(ctx, c, { campos: { ...c.campos, __amanha: quando.toISOString() } });
+  const msg = String(cfg.msgAmanha || "Combinado{, nome}! 💛 Sem problema nenhum. Amanhã de manhã eu te chamo aqui pra você garantir o seu, tá bom? O valor continua o mesmo 😊");
+  await enviarTexto(ctx, c, preencher(msg.replace("{, nome}", c.nome ? `, ${c.nome.split(" ")[0]}` : ""), c));
+  await ctx.store.agendar(c, "lembrete_amanha", quando, { funil_id: funil.id, msg: cfg.msgLembreteAmanha ?? null });
+  return true;
+}
+
 async function duvidaComPixAberto(ctx: Ctx, c: Contato, funil: Funil, texto: string) {
   if (ehReacao(texto)) return;
+  const cfgObj = funil.grafo.nodes.find((n) => n.data.tipo === "objecoes")?.data.config ?? {};
+  if (await combinarDepois(ctx, c, funil, texto, cfgObj)) return;
   const usos = Number(c.campos.__ia_pix ?? 0);
   if (usos >= 6) return; // não vira bate-papo infinito: daí em diante é com você no Conversas
   await patch(ctx, c, { campos: { ...c.campos, __ia_pix: String(usos + 1) } });
