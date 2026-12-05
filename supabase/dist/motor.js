@@ -832,7 +832,10 @@ function amanhaNove(agora) {
 }
 async function combinarDepois(ctx, c, funil, texto, cfg) {
   if (!adiaPagamento(texto) || c.campos.__amanha) return false;
-  const quando = amanhaNove(ctx.store.agora());
+  const agora = ctx.store.agora();
+  const nove = amanhaNove(agora);
+  const limite = new Date(agora.getTime() + 23 * 36e5);
+  const quando = nove > limite ? limite : nove;
   await patch(ctx, c, { campos: { ...c.campos, __amanha: quando.toISOString() } });
   const msg = String(cfg.msgAmanha || "Combinado{, nome}! 💛 Sem problema nenhum. Amanhã de manhã eu te chamo aqui pra você garantir o seu, tá bom? O valor continua o mesmo 😊");
   await enviarTexto(ctx, c, preencher(msg.replace("{, nome}", c.nome ? `, ${c.nome.split(" ")[0]}` : ""), c));

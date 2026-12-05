@@ -1117,7 +1117,11 @@ export function amanhaNove(agora: Date) {
 /** Combina de chamar amanhã cedo e agenda o lembrete (uma vez por contato). */
 async function combinarDepois(ctx: Ctx, c: Contato, funil: Funil, texto: string, cfg: Record<string, any>) {
   if (!adiaPagamento(texto) || c.campos.__amanha) return false;
-  const quando = amanhaNove(ctx.store.agora());
+  // API oficial: mensagem livre só vale até 24h depois da última do cliente; nunca agenda além de 23h
+  const agora = ctx.store.agora();
+  const nove = amanhaNove(agora);
+  const limite = new Date(agora.getTime() + 23 * 3600_000);
+  const quando = nove > limite ? limite : nove;
   await patch(ctx, c, { campos: { ...c.campos, __amanha: quando.toISOString() } });
   const msg = String(cfg.msgAmanha || "Combinado{, nome}! 💛 Sem problema nenhum. Amanhã de manhã eu te chamo aqui pra você garantir o seu, tá bom? O valor continua o mesmo 😊");
   await enviarTexto(ctx, c, preencher(msg.replace("{, nome}", c.nome ? `, ${c.nome.split(" ")[0]}` : ""), c));
