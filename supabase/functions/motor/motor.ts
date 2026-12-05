@@ -879,6 +879,8 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
       const temIA = Boolean((cfg.iaLigada || ag.atendente) && ctx.ia);
       // "só tenho dinheiro amanhã": combina e agenda o lembrete para as 9h do dia seguinte
       if (!op.atrasada && (await combinarDepois(ctx, c, funil, texto, cfg))) {
+        // não manda o "ficou alguma dúvida?" antes da hora combinada
+        await ctx.store.cancelarAgendamentos(c, ["timeout"]);
         await patch(ctx, c, { aguardando: { ...ag, tentativas: ag.tentativas + 1 } });
         return;
       }

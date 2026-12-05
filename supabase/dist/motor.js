@@ -641,6 +641,7 @@ ${lista}`);
       const primeiraDoAtendente = Boolean(ag.atendente) && ag.tentativas === 0 && Boolean(ctx.ia);
       const temIA = Boolean((cfg.iaLigada || ag.atendente) && ctx.ia);
       if (!op.atrasada && await combinarDepois(ctx, c, funil, texto, cfg)) {
+        await ctx.store.cancelarAgendamentos(c, ["timeout"]);
         await patch(ctx, c, { aguardando: { ...ag, tentativas: ag.tentativas + 1 } });
         return;
       }
