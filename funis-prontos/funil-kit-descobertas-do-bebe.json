@@ -1,0 +1,1464 @@
+{
+  "formato": "xclozr-funil",
+  "versao": 1,
+  "exportado_em": "2026-12-12T03:08:45.997139Z",
+  "nome": "Kit Descobertas do Bebê — Atendimento Humanizado",
+  "grafo": {
+    "nodes": [
+      {
+        "id": "inicio",
+        "data": {
+          "tipo": "inicio",
+          "config": {
+            "atendenteIA": false
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 0,
+          "y": 200
+        },
+        "deletable": false
+      },
+      {
+        "id": "boas_vindas",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "espera",
+                "segundos": 6,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "Oi, {nome}! Tudo bem? 💛\nQue bom que você me chamou!"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 280,
+          "y": 200
+        },
+        "deletable": true
+      },
+      {
+        "id": "menu_idade",
+        "data": {
+          "tipo": "menu",
+          "config": {
+            "texto": "Me conta uma coisinha: quantos meses tem o seu bebê? Assim eu te mostro as atividades certinhas pra fase dele 😊",
+            "opcoes": [
+              "Ainda estou grávida",
+              "0 a 3 meses",
+              "4 a 6 meses",
+              "7 a 12 meses"
+            ],
+            "esperarMin": 10,
+            "msgInvalida": ""
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 560,
+          "y": 200
+        },
+        "deletable": true
+      },
+      {
+        "id": "menu_lembrete",
+        "data": {
+          "tipo": "menu",
+          "config": {
+            "texto": "Oi, {nome}! Ainda está por aí? 😊 Me fala a idade do seu bebê que eu te mostro tudinho 👇",
+            "opcoes": [
+              "Ainda estou grávida",
+              "0 a 3 meses",
+              "4 a 6 meses",
+              "7 a 12 meses"
+            ],
+            "esperarMin": 180,
+            "msgInvalida": ""
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 560,
+          "y": 560
+        },
+        "deletable": true
+      },
+      {
+        "id": "fase_gravida",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "espera",
+                "segundos": 4,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "Que lindo! 🥰 Parabéns!\nChegar preparada faz toda diferença: desde os primeiros dias você já vai saber o que fazer com ele nos momentos acordado."
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 900,
+          "y": -100
+        },
+        "deletable": true
+      },
+      {
+        "id": "fase_0_3",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "espera",
+                "segundos": 4,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "Ahh, fase dos primeiros olhares e sorrisos 🥹\nNessa idade, poucos minutinhos de olho no olho, conversa e de bruços no seu peito já estimulam muito."
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 900,
+          "y": 60
+        },
+        "deletable": true
+      },
+      {
+        "id": "fase_4_6",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "espera",
+                "segundos": 4,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "Fase de rolar e descobrir as mãozinhas 🙌\nÉ quando ele começa a pegar tudo e quer explorar o mundo, e dá pra aproveitar demais!"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 900,
+          "y": 220
+        },
+        "deletable": true
+      },
+      {
+        "id": "fase_7_12",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "espera",
+                "segundos": 4,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "Fase de sentar, engatinhar e querer pegar tudo 😄\nAgora ele aprende muito brincando de esconde, empilhar e imitar você."
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 900,
+          "y": 380
+        },
+        "deletable": true
+      },
+      {
+        "id": "demonstracao",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "espera",
+                "segundos": 4,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "Deixa eu te mostrar o que eu preparei pra vocês 💛"
+              },
+              {
+                "tipo": "espera",
+                "segundos": 2,
+                "digitando": true
+              },
+              {
+                "tipo": "imagem",
+                "url": "https://xclozr.vercel.app/funis/kit-descobertas/01-capa.jpg",
+                "legenda": "Esse é o Kit Descobertas do Bebê 👶"
+              },
+              {
+                "tipo": "espera",
+                "segundos": 5,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "São *130 atividades* de estimulação, do nascimento aos 12 meses, divididas em 5 fases:\n\n🌱 0 a 2 meses: primeiros olhares\n🙌 2 a 4 meses: descobrindo as mãozinhas\n🔄 4 a 6 meses: rolando pelo mundo\n🧸 6 a 9 meses: sentado, curioso e a caminho\n👣 9 a 12 meses: quase andando, quase falando"
+              },
+              {
+                "tipo": "espera",
+                "segundos": 4,
+                "digitando": true
+              },
+              {
+                "tipo": "imagem",
+                "url": "https://xclozr.vercel.app/funis/kit-descobertas/03-mae-e-bebe.jpg",
+                "legenda": "Uma atividade por dia, poucos minutinhos, no chão da sua casa 🥰"
+              },
+              {
+                "tipo": "espera",
+                "segundos": 5,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "Cada atividade mostra o que ela desenvolve (motor, linguagem, visão, tato, vínculo…), os materiais e o passo a passo bem simples.\n\nE é tudo com o que você já tem em casa: pano, pote, colher de pau, espelho e a sua voz 💛"
+              },
+              {
+                "tipo": "espera",
+                "segundos": 3,
+                "digitando": true
+              },
+              {
+                "tipo": "imagem",
+                "url": "https://xclozr.vercel.app/funis/kit-descobertas/04-por-dentro.jpg",
+                "legenda": "Olha como é por dentro 👆 Dá pra usar no celular ou imprimir"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 1240,
+          "y": 200
+        },
+        "deletable": true
+      },
+      {
+        "id": "oferta",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "espera",
+                "segundos": 4,
+                "digitando": true
+              },
+              {
+                "tipo": "voz",
+                "texto": "[warmly] Olha, eu fiz esse kit pensando em mãe de verdade, sabe? Aquela que tá cansada, que dorme pouco... e que mesmo assim quer fazer o melhor pelo bebê. [softly] Não precisa de brinquedo caro, nem de horas livres. São poucos minutinhos por dia, com coisas que você já tem em casa, e cada atividade explica direitinho o que ela estimula. [excited] E ainda vai com quatro bônus de presente pra você!"
+              },
+              {
+                "tipo": "espera",
+                "segundos": 4,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "🎁 *Os 4 bônus que vão junto:*\n\n1️⃣ Guia da Mamãe Tranquila (~R$37~)\n2️⃣ Calendário de Vacinas de 0 a 15 meses (~R$27~)\n3️⃣ Checklist do Enxoval Inteligente (~R$27~)\n4️⃣ Manual de Marcos do Desenvolvimento (~R$27~)"
+              },
+              {
+                "tipo": "espera",
+                "segundos": 3,
+                "digitando": true
+              },
+              {
+                "tipo": "imagem",
+                "url": "https://xclozr.vercel.app/funis/kit-descobertas/02-kit-completo.jpg",
+                "legenda": "O kit completo + os 4 bônus 😍"
+              },
+              {
+                "tipo": "espera",
+                "segundos": 4,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "Só os bônus valem R$118, e vão de presente.\nO kit completo com tudo isso sai por *R$19,90* 🎉\n\nÉ digital, em PDF, e chega aqui no WhatsApp logo depois do Pix."
+              },
+              {
+                "tipo": "espera",
+                "segundos": 3,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "Se fizer sentido pra você, posso te explicar como receber 😊"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 1580,
+          "y": 200
+        },
+        "deletable": true
+      },
+      {
+        "id": "objecoes",
+        "data": {
+          "tipo": "objecoes",
+          "config": {
+            "iaLigada": true,
+            "objecoes": [
+              {
+                "palavras": "impresso, físico, fisico, correio, entrega em casa, livro",
+                "resposta": "É digital, em PDF 📄 Chega aqui no WhatsApp logo depois do Pix e você usa no celular ou imprime as páginas que quiser 🖨️"
+              },
+              {
+                "palavras": "quantos meses, idade, recém-nascido, recem nascido, grávida, gravida, gestante, já tem 1 ano",
+                "resposta": "Ele vai do nascimento aos 12 meses, dividido em 5 fases: 0–2, 2–4, 4–6, 6–9 e 9–12 meses 💛 Você abre na fase do seu bebê e já tem 26 atividades prontas pra ela. Grávida? Já chega preparada desde o primeiro dia 🥰"
+              },
+              {
+                "palavras": "brinquedo, comprar material, materiais, precisa comprar",
+                "resposta": "Não precisa comprar nada! As atividades usam o que você já tem em casa: pano, colher de pau, pote, espelho, sua voz e o chão da sala 😊"
+              },
+              {
+                "palavras": "tempo, trabalho, não tenho tempo, nao tenho tempo, corrido",
+                "resposta": "É pensado pra mãe cansada 😅 Uma atividade por dia, de poucos minutinhos, encaixada na troca de fralda, no banho ou depois da mamada. Já faz diferença 💛"
+              },
+              {
+                "palavras": "prematuro, prematura",
+                "resposta": "Serve sim 💛 O kit explica como usar a idade corrigida pra escolher a fase certa. E qualquer dúvida sobre o desenvolvimento dele, o pediatra é quem acompanha de perto, tá?"
+              },
+              {
+                "palavras": "golpe, confiável, confiavel, seguro, verdade, medo",
+                "resposta": "Pode ficar tranquila! A entrega é automática aqui mesmo, logo depois do Pix. Se acontecer qualquer problema, eu resolvo pessoalmente 💛"
+              },
+              {
+                "palavras": "cartão, cartao, boleto, crédito, credito, parcelar",
+                "resposta": "Por enquanto é só no Pix, e é por isso que chega na hora ⚡"
+              },
+              {
+                "palavras": "quando chega, demora, prazo, quanto tempo chega",
+                "resposta": "Chega na hora! Assim que o Pix cai, o kit e os 4 bônus vêm aqui no WhatsApp ⚡"
+              },
+              {
+                "palavras": "bônus, bonus, vacina, enxoval, marcos",
+                "resposta": "Vão 4 bônus de presente 🎁 Guia da Mamãe Tranquila, Calendário de Vacinas de 0 a 15 meses (o do SUS, organizado), Checklist do Enxoval Inteligente e Manual de Marcos do Desenvolvimento 💛"
+              }
+            ],
+            "msgReacao": "🥰💛 Ficou alguma dúvida sobre o kit?",
+            "esperarMin": 120,
+            "naoEntendeu": "Entendi! 💛 Ficou com alguma dúvida? Pode me perguntar o que quiser sobre o kit 😊",
+            "iaInstrucoes": "Você atende o Kit Descobertas do Bebê no WhatsApp: uma mãe falando com outra mãe, acolhedora, leve e paciente. Mensagens curtas, jeito de WhatsApp, emojis com moderação (💛🥰👶). Chame pelo nome quando souber.\nSiga a ordem: acolher → conhecer (idade do bebê, o que a preocupa) → entender → recomendar → apresentar → convidar. Responda exatamente o que a mãe falou, sem repetir o discurso de vendas.\nAntes de responder, veja em qual perfil ela está NA ÚLTIMA MENSAGEM:\n1) CURIOSA (comenta, conta do bebê, ainda sem intenção de comprar): converse, valide o que ela sente, pergunte a idade do bebê ou o que ela gostaria de estimular. NÃO ofereça o Pix.\n2) INTERESSADA (pergunta preço, como recebe, o que tem, se serve para a idade): responda com detalhes ligados ao que ela contou (ex.: cite a faixa e 2 atividades da idade do bebê dela). Pode terminar perguntando se ficou alguma dúvida, sem pedir o Pix em toda mensagem.\n3) PRONTA PARA COMPRAR (diz que quer, pergunta como paga, pede o Pix): confirme em uma frase e diga que já vai mandar o Pix.\nRegras: nunca termine duas mensagens seguidas oferecendo o Pix. Se ela disser que está sem dinheiro ou que vai pensar, acolha sem insistir; pode lembrar uma única vez que sai menos de R$ 0,07 por atividade, ou que existe a versão Essencial de 0 a 6 meses por R$ 9,90. Nunca dê orientação médica: para dúvidas de saúde, oriente com carinho a falar com o pediatra. Nunca diga que o kit garante resultado. Se não souber algo, diga que vai confirmar com a equipe.",
+            "iaConhecimento": "PRODUTO: Kit Descobertas do Bebê (0 a 12 meses). Guia prático em PDF para mães, por R$ 19,90 no Pix. Chega num arquivo só, aqui no WhatsApp, logo depois do Pix: o kit + os 4 bônus (116 páginas no total). Dá para usar no celular ou imprimir.\n\nO KIT (76 páginas, A4, colorido):\n- 130 atividades de estimulação com o que a mãe já tem em casa, divididas em 5 faixas de idade com 26 atividades cada: 0 a 2 meses \"Primeiros olhares\"; 2 a 4 meses \"Descobrindo as mãozinhas\"; 4 a 6 meses \"Rolando pelo mundo\"; 6 a 9 meses \"Sentado, curioso e a caminho\"; 9 a 12 meses \"Quase andando, quase falando\".\n- Cada atividade tem: a área que desenvolve (motor, motor fino, visual, auditivo, tátil, linguagem, cognitivo, socioemocional), materiais, duração e passo a passo curto.\n- Exemplos: \"Olho no olho\", \"Cartões de contraste\", \"De bruços no seu peito\", \"Segura o chocalho\", \"Rolar com ajuda\", \"Sentar em tripé\", \"Sons dos bichos\", \"Bolhas de sabão\".\n- Como usar: achar a faixa do bebê, fazer 1 atividade por dia, de poucos minutos, com ele acordado e tranquilo. Bebê prematuro usa a idade corrigida (o kit explica a conta).\n- Regras de segurança, planejador semanal para imprimir e registro de descobertas.\n\nOS 4 BÔNUS (vão de presente):\n1. Guia da Mamãe Tranquila (12 págs.): 24 orientações acolhedoras sobre a saúde emocional da mãe no primeiro ano, em 4 capítulos, com sinais de alerta e onde buscar apoio. Valor de referência R$ 37.\n2. Calendário de Vacinas 0 a 15 meses (9 págs.): o calendário do SUS (PNI) organizado por idade, com versão para marcar cada dose. Todas gratuitas no posto. Valor R$ 27.\n3. Checklist do Enxoval Inteligente (9 págs.): 52 itens em 6 categorias, marcados como essencial, opcional ou dispensável, com quantidades. Valor R$ 27.\n4. Manual de Marcos do Desenvolvimento (10 págs.): mês a mês, o que costuma aparecer em motor, linguagem, social e cognitivo, e quando conversar com o pediatra. Valor R$ 27.\nTotal dos bônus: R$ 118.\n\nOUTROS PRODUTOS DA LINHA (só mencione se fizer sentido):\n- Kit Descobertas 1 a 2 Anos: continuação com 60 atividades para o segundo ano, R$ 27,90 (é oferecido depois da compra).\n- Kit Descobertas Essencial: 78 atividades de 0 a 6 meses, sem os bônus, R$ 9,90.\n\nPAGAMENTO: só Pix, por isso a entrega é na hora. Não tem cartão nem boleto. Não é impresso e não vai pelo correio.\n\nNÃO PROMETA: resultado garantido, \"acelerar\" ou \"evitar atraso\", diagnóstico, nem que substitui o pediatra. O kit é material educativo e de apoio. Qualquer dúvida de saúde, preocupação com o desenvolvimento, febre, vacina específica ou remédio: diga com carinho que quem pode avaliar é o pediatra ou o posto de saúde. Não sabemos sobre garantia e reembolso: diga que vai confirmar com a equipe.",
+            "palavrasCompra": "quero, sim, pode, pix, bora, manda, gera, como pago, como faço, vou querer, aceito, claro, ok, quero sim"
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 1920,
+          "y": -300
+        },
+        "deletable": true
+      },
+      {
+        "id": "reengaja",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "texto",
+                "texto": "{nome}, imagina daqui a uns meses olhar o registro e ver tudo o que ele aprendeu com você 🥹 Ainda quer o kit? Se quiser, me fala *SIM* que eu te mando o Pix 💛"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 1920,
+          "y": 500
+        },
+        "deletable": true
+      },
+      {
+        "id": "objecoes_2",
+        "data": {
+          "tipo": "objecoes",
+          "config": {
+            "iaLigada": true,
+            "objecoes": [
+              {
+                "palavras": "impresso, físico, fisico, correio, entrega em casa, livro",
+                "resposta": "É digital, em PDF 📄 Chega aqui no WhatsApp logo depois do Pix e você usa no celular ou imprime as páginas que quiser 🖨️"
+              },
+              {
+                "palavras": "quantos meses, idade, recém-nascido, recem nascido, grávida, gravida, gestante, já tem 1 ano",
+                "resposta": "Ele vai do nascimento aos 12 meses, dividido em 5 fases: 0–2, 2–4, 4–6, 6–9 e 9–12 meses 💛 Você abre na fase do seu bebê e já tem 26 atividades prontas pra ela. Grávida? Já chega preparada desde o primeiro dia 🥰"
+              },
+              {
+                "palavras": "brinquedo, comprar material, materiais, precisa comprar",
+                "resposta": "Não precisa comprar nada! As atividades usam o que você já tem em casa: pano, colher de pau, pote, espelho, sua voz e o chão da sala 😊"
+              },
+              {
+                "palavras": "tempo, trabalho, não tenho tempo, nao tenho tempo, corrido",
+                "resposta": "É pensado pra mãe cansada 😅 Uma atividade por dia, de poucos minutinhos, encaixada na troca de fralda, no banho ou depois da mamada. Já faz diferença 💛"
+              },
+              {
+                "palavras": "prematuro, prematura",
+                "resposta": "Serve sim 💛 O kit explica como usar a idade corrigida pra escolher a fase certa. E qualquer dúvida sobre o desenvolvimento dele, o pediatra é quem acompanha de perto, tá?"
+              },
+              {
+                "palavras": "golpe, confiável, confiavel, seguro, verdade, medo",
+                "resposta": "Pode ficar tranquila! A entrega é automática aqui mesmo, logo depois do Pix. Se acontecer qualquer problema, eu resolvo pessoalmente 💛"
+              },
+              {
+                "palavras": "cartão, cartao, boleto, crédito, credito, parcelar",
+                "resposta": "Por enquanto é só no Pix, e é por isso que chega na hora ⚡"
+              },
+              {
+                "palavras": "quando chega, demora, prazo, quanto tempo chega",
+                "resposta": "Chega na hora! Assim que o Pix cai, o kit e os 4 bônus vêm aqui no WhatsApp ⚡"
+              },
+              {
+                "palavras": "bônus, bonus, vacina, enxoval, marcos",
+                "resposta": "Vão 4 bônus de presente 🎁 Guia da Mamãe Tranquila, Calendário de Vacinas de 0 a 15 meses (o do SUS, organizado), Checklist do Enxoval Inteligente e Manual de Marcos do Desenvolvimento 💛"
+              }
+            ],
+            "msgReacao": "🥰💛 Ficou alguma dúvida sobre o kit?",
+            "esperarMin": 600,
+            "naoEntendeu": "Entendi! 💛 Ficou com alguma dúvida? Pode me perguntar o que quiser sobre o kit 😊",
+            "iaInstrucoes": "Você atende o Kit Descobertas do Bebê no WhatsApp: uma mãe falando com outra mãe, acolhedora, leve e paciente. Mensagens curtas, jeito de WhatsApp, emojis com moderação (💛🥰👶). Chame pelo nome quando souber.\nSiga a ordem: acolher → conhecer (idade do bebê, o que a preocupa) → entender → recomendar → apresentar → convidar. Responda exatamente o que a mãe falou, sem repetir o discurso de vendas.\nAntes de responder, veja em qual perfil ela está NA ÚLTIMA MENSAGEM:\n1) CURIOSA (comenta, conta do bebê, ainda sem intenção de comprar): converse, valide o que ela sente, pergunte a idade do bebê ou o que ela gostaria de estimular. NÃO ofereça o Pix.\n2) INTERESSADA (pergunta preço, como recebe, o que tem, se serve para a idade): responda com detalhes ligados ao que ela contou (ex.: cite a faixa e 2 atividades da idade do bebê dela). Pode terminar perguntando se ficou alguma dúvida, sem pedir o Pix em toda mensagem.\n3) PRONTA PARA COMPRAR (diz que quer, pergunta como paga, pede o Pix): confirme em uma frase e diga que já vai mandar o Pix.\nRegras: nunca termine duas mensagens seguidas oferecendo o Pix. Se ela disser que está sem dinheiro ou que vai pensar, acolha sem insistir; pode lembrar uma única vez que sai menos de R$ 0,07 por atividade, ou que existe a versão Essencial de 0 a 6 meses por R$ 9,90. Nunca dê orientação médica: para dúvidas de saúde, oriente com carinho a falar com o pediatra. Nunca diga que o kit garante resultado. Se não souber algo, diga que vai confirmar com a equipe.",
+            "iaConhecimento": "PRODUTO: Kit Descobertas do Bebê (0 a 12 meses). Guia prático em PDF para mães, por R$ 19,90 no Pix. Chega num arquivo só, aqui no WhatsApp, logo depois do Pix: o kit + os 4 bônus (116 páginas no total). Dá para usar no celular ou imprimir.\n\nO KIT (76 páginas, A4, colorido):\n- 130 atividades de estimulação com o que a mãe já tem em casa, divididas em 5 faixas de idade com 26 atividades cada: 0 a 2 meses \"Primeiros olhares\"; 2 a 4 meses \"Descobrindo as mãozinhas\"; 4 a 6 meses \"Rolando pelo mundo\"; 6 a 9 meses \"Sentado, curioso e a caminho\"; 9 a 12 meses \"Quase andando, quase falando\".\n- Cada atividade tem: a área que desenvolve (motor, motor fino, visual, auditivo, tátil, linguagem, cognitivo, socioemocional), materiais, duração e passo a passo curto.\n- Exemplos: \"Olho no olho\", \"Cartões de contraste\", \"De bruços no seu peito\", \"Segura o chocalho\", \"Rolar com ajuda\", \"Sentar em tripé\", \"Sons dos bichos\", \"Bolhas de sabão\".\n- Como usar: achar a faixa do bebê, fazer 1 atividade por dia, de poucos minutos, com ele acordado e tranquilo. Bebê prematuro usa a idade corrigida (o kit explica a conta).\n- Regras de segurança, planejador semanal para imprimir e registro de descobertas.\n\nOS 4 BÔNUS (vão de presente):\n1. Guia da Mamãe Tranquila (12 págs.): 24 orientações acolhedoras sobre a saúde emocional da mãe no primeiro ano, em 4 capítulos, com sinais de alerta e onde buscar apoio. Valor de referência R$ 37.\n2. Calendário de Vacinas 0 a 15 meses (9 págs.): o calendário do SUS (PNI) organizado por idade, com versão para marcar cada dose. Todas gratuitas no posto. Valor R$ 27.\n3. Checklist do Enxoval Inteligente (9 págs.): 52 itens em 6 categorias, marcados como essencial, opcional ou dispensável, com quantidades. Valor R$ 27.\n4. Manual de Marcos do Desenvolvimento (10 págs.): mês a mês, o que costuma aparecer em motor, linguagem, social e cognitivo, e quando conversar com o pediatra. Valor R$ 27.\nTotal dos bônus: R$ 118.\n\nOUTROS PRODUTOS DA LINHA (só mencione se fizer sentido):\n- Kit Descobertas 1 a 2 Anos: continuação com 60 atividades para o segundo ano, R$ 27,90 (é oferecido depois da compra).\n- Kit Descobertas Essencial: 78 atividades de 0 a 6 meses, sem os bônus, R$ 9,90.\n\nPAGAMENTO: só Pix, por isso a entrega é na hora. Não tem cartão nem boleto. Não é impresso e não vai pelo correio.\n\nNÃO PROMETA: resultado garantido, \"acelerar\" ou \"evitar atraso\", diagnóstico, nem que substitui o pediatra. O kit é material educativo e de apoio. Qualquer dúvida de saúde, preocupação com o desenvolvimento, febre, vacina específica ou remédio: diga com carinho que quem pode avaliar é o pediatra ou o posto de saúde. Não sabemos sobre garantia e reembolso: diga que vai confirmar com a equipe.",
+            "palavrasCompra": "quero, sim, pode, pix, bora, manda, gera, como pago, como faço, vou querer, aceito, claro, ok, quero sim"
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 2260,
+          "y": 500
+        },
+        "deletable": true
+      },
+      {
+        "id": "downsell",
+        "data": {
+          "tipo": "downsell",
+          "config": {
+            "produtoId": "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e03",
+            "palavrasSim": "sim, quero, manda, bora, pode, aceito, claro, ok",
+            "esperarMin": 240,
+            "texto": "{nome}, sei que nem sempre é o momento de investir, e tá tudo bem 💛\n\nPor isso eu separei uma versão mais simples: o *Kit Essencial*, com as 78 atividades de 0 a 6 meses (sem os bônus), por *R$9,90*.\n\nQuer? É só responder *SIM* que eu te mando o Pix 😊"
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 2600,
+          "y": 500
+        },
+        "deletable": true
+      },
+      {
+        "id": "despedida",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "texto",
+                "texto": "Tudo bem, {nome}! Fica à vontade pra me chamar quando quiser 💛 Um cheirinho no seu bebê 🥰"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 2940,
+          "y": 700
+        },
+        "deletable": true
+      },
+      {
+        "id": "pix_down",
+        "data": {
+          "tipo": "pix",
+          "config": {
+            "texto": "Aqui está o Pix de *R$9,90* do Kit Essencial 👇 É só copiar a chave e pagar no app do seu banco. Assim que cair, eu te mando tudo aqui mesmo 💛",
+            "modoPix": "chave",
+            "botaoPix": false,
+            "expiraMin": 1440,
+            "produtoId": "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e03",
+            "esperarMin": 15,
+            "chaveWhatsApp": "bsouza14@gmail.com",
+            "nomeRecebedor": "Bruno de Souza Carvalho",
+            "esperarComprovanteMin": 30
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 2940,
+          "y": 400
+        },
+        "deletable": true
+      },
+      {
+        "id": "marca_essencial",
+        "data": {
+          "tipo": "acao",
+          "config": {
+            "acoes": [
+              {
+                "tipo": "etiqueta_add",
+                "valor": "comprou-kit-essencial"
+              },
+              {
+                "tipo": "etiqueta_remover",
+                "valor": "pix-pendente"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 3280,
+          "y": 400
+        },
+        "deletable": true
+      },
+      {
+        "id": "entrega_down",
+        "data": {
+          "tipo": "entregar",
+          "config": {
+            "texto": "Pagamento confirmado! 💛 Aqui está o seu *Kit Descobertas Essencial* 👇 Comece pela fase do seu bebê!",
+            "produtoId": "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e03"
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 3620,
+          "y": 400
+        },
+        "deletable": true
+      },
+      {
+        "id": "lembrete_down",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "texto",
+                "texto": "Seu Pix de R$9,90 ainda está aqui em cima, tá? 😉 Qualquer dúvida, me chama 💛"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 3280,
+          "y": 600
+        },
+        "deletable": true
+      },
+      {
+        "id": "espera_upgrade",
+        "data": {
+          "tipo": "esperar",
+          "config": {
+            "unidade": "horas",
+            "quantidade": 20,
+            "cancelaSeResponder": false
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 3960,
+          "y": 400
+        },
+        "deletable": true
+      },
+      {
+        "id": "upgrade",
+        "data": {
+          "tipo": "upsell",
+          "config": {
+            "produtoId": "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e01",
+            "palavrasSim": "sim, quero, manda, bora, pode, gera, aceito, claro, ok",
+            "esperarMin": 240,
+            "texto": "Oi, {nome}! Já deu pra dar uma olhadinha no Essencial? 🥰\n\nQuando quiser seguir até o 1º aninho, o *Kit completo* tem as 130 atividades (0 a 12 meses) + os 4 bônus: Mamãe Tranquila, Vacinas, Enxoval e Marcos 🎁\n\nSai por *R$19,90*. Quer? É só responder *SIM* 💛"
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 4300,
+          "y": 400
+        },
+        "deletable": true
+      },
+      {
+        "id": "pix",
+        "data": {
+          "tipo": "pix",
+          "config": {
+            "texto": "Aqui está o Pix de *R$19,90* do Kit Descobertas do Bebê 👇 É só copiar a chave e pagar no app do seu banco. Assim que cair, eu te mando tudo aqui mesmo 💛",
+            "modoPix": "chave",
+            "botaoPix": false,
+            "expiraMin": 1440,
+            "produtoId": "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e01",
+            "esperarMin": 15,
+            "chaveWhatsApp": "bsouza14@gmail.com",
+            "nomeRecebedor": "Bruno de Souza Carvalho",
+            "esperarComprovanteMin": 30
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 2260,
+          "y": -300
+        },
+        "deletable": true
+      },
+      {
+        "id": "marca_comprador",
+        "data": {
+          "tipo": "acao",
+          "config": {
+            "acoes": [
+              {
+                "tipo": "etiqueta_add",
+                "valor": "comprou-kit-descobertas"
+              },
+              {
+                "tipo": "etiqueta_remover",
+                "valor": "pix-pendente"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 2600,
+          "y": -300
+        },
+        "deletable": true
+      },
+      {
+        "id": "entrega",
+        "data": {
+          "tipo": "entregar",
+          "config": {
+            "texto": "Pagamento confirmado! 💛 Obrigada, {nome}! Aqui está o seu *Kit Descobertas do Bebê* com os 4 bônus 👇",
+            "produtoId": "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e01"
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 2940,
+          "y": -300
+        },
+        "deletable": true
+      },
+      {
+        "id": "agradecimento",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "espera",
+                "segundos": 4,
+                "digitando": true
+              },
+              {
+                "tipo": "voz",
+                "texto": "[warmly] Oi! Passando rapidinho só pra te agradecer, de coração. [excited] Seu kit já tá aí em cima, com os quatro bônus. Uma dica: abre direto na fase do seu bebê e escolhe uma atividade só pra hoje, tá? Faz quando ele estiver acordadinho e tranquilo, depois de mamar. [softly] E anota no registro de descobertas... daqui a uns meses você vai amar ver tudo que ele aprendeu com você."
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 3280,
+          "y": -300
+        },
+        "deletable": true
+      },
+      {
+        "id": "espera_upsell",
+        "data": {
+          "tipo": "esperar",
+          "config": {
+            "unidade": "minutos",
+            "quantidade": 1,
+            "cancelaSeResponder": false
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 3620,
+          "y": -300
+        },
+        "deletable": true
+      },
+      {
+        "id": "upsell_audio",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "espera",
+                "segundos": 3,
+                "digitando": true
+              },
+              {
+                "tipo": "voz",
+                "texto": "[warmly] Ah, e antes de você ir... deixa eu te contar uma coisa. O primeiro aninho passa voando, né? [laughs softly] E depois dele vem uma fase linda: ele começa a andar, a falar as primeiras palavrinhas, a querer fazer tudo sozinho. Por isso eu preparei o Kit Descobertas de um a dois anos, com sessenta atividades pra essa fase, no mesmo jeitinho desse. [excited] Pra quem levou o kit hoje, ele sai por vinte e sete e noventa. Se quiser já deixar guardado, é só me responder sim aqui embaixo, tá?"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 3960,
+          "y": -300
+        },
+        "deletable": true
+      },
+      {
+        "id": "upsell",
+        "data": {
+          "tipo": "upsell",
+          "config": {
+            "produtoId": "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e02",
+            "palavrasSim": "sim, quero, manda, bora, pode, gera, aceito, claro, ok",
+            "esperarMin": 30,
+            "texto": "👣 *Kit Descobertas 1 a 2 Anos*\n60 atividades para o segundo ano: andar, falar, brincar e ganhar autonomia, no mesmo formato do kit.\n\nSó hoje, pra quem levou o kit: *R$27,90*\n\nQuer que eu gere o Pix? É só responder *SIM* 😉"
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 4300,
+          "y": -300
+        },
+        "deletable": true
+      },
+      {
+        "id": "pix_upsell",
+        "data": {
+          "tipo": "pix",
+          "config": {
+            "texto": "Aqui está o Pix de *R$27,90* do Kit Descobertas 1 a 2 Anos 👇 É só copiar a chave e pagar no app do seu banco. Assim que cair, eu te mando tudo aqui mesmo 💛",
+            "modoPix": "chave",
+            "botaoPix": false,
+            "expiraMin": 1440,
+            "produtoId": "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e02",
+            "esperarMin": 30,
+            "chaveWhatsApp": "bsouza14@gmail.com",
+            "nomeRecebedor": "Bruno de Souza Carvalho",
+            "esperarComprovanteMin": 30
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 4300,
+          "y": -560
+        },
+        "deletable": true
+      },
+      {
+        "id": "entrega_upsell",
+        "data": {
+          "tipo": "entregar",
+          "config": {
+            "texto": "Pagamento confirmado! 💛 Aqui está o seu *Kit Descobertas 1 a 2 Anos* 👇 Guarde pra quando ele fizer 1 aninho 🎂",
+            "produtoId": "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e02"
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 4640,
+          "y": -560
+        },
+        "deletable": true
+      },
+      {
+        "id": "lembrete_upsell",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "texto",
+                "texto": "Seu Pix do Kit 1 a 2 Anos ainda está aqui em cima, tá? 😉 Se não for o momento, sem problema nenhum, aproveite o kit! 💛"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 4640,
+          "y": -380
+        },
+        "deletable": true
+      },
+      {
+        "id": "fechamento",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "texto",
+                "texto": "Qualquer dúvida com as atividades, é só me chamar aqui! Aproveita cada descoberta 💛👶"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 4640,
+          "y": -200
+        },
+        "deletable": true
+      },
+      {
+        "id": "espera_posvenda",
+        "data": {
+          "tipo": "esperar",
+          "config": {
+            "unidade": "horas",
+            "quantidade": 20,
+            "cancelaSeResponder": false
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 4980,
+          "y": -200
+        },
+        "deletable": true
+      },
+      {
+        "id": "posvenda",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "texto",
+                "texto": "{nome}, conseguiu fazer a primeira atividade com o bebê? 🥰 Me conta qual foi e como ele reagiu!"
+              },
+              {
+                "tipo": "espera",
+                "segundos": 3,
+                "digitando": true
+              },
+              {
+                "tipo": "texto",
+                "texto": "Se puder, manda uma foto ou um vídeo aqui 📸 Vou amar ver! E, com a sua permissão, mostro pra outras mamães que estão conhecendo o kit 💛"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 5320,
+          "y": -200
+        },
+        "deletable": true
+      },
+      {
+        "id": "marca_pendente",
+        "data": {
+          "tipo": "acao",
+          "config": {
+            "acoes": [
+              {
+                "tipo": "etiqueta_add",
+                "valor": "pix-pendente"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 2600,
+          "y": 100
+        },
+        "deletable": true
+      },
+      {
+        "id": "rec_15min",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "espera",
+                "segundos": 3,
+                "digitando": true
+              },
+              {
+                "tipo": "voz",
+                "texto": "[warmly] Oi, tudo bem? Vi que o seu Pix ficou aqui pendente... [softly] Às vezes a gente se distrai com o bebê, né? Normal! Ele continua aqui em cima, é só copiar a chave e pagar no app do banco. Assim que cair, eu te mando o kit e os bônus na hora, tá bom?"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 2940,
+          "y": 100
+        },
+        "deletable": true
+      },
+      {
+        "id": "espera_2h",
+        "data": {
+          "tipo": "esperar",
+          "config": {
+            "unidade": "minutos",
+            "quantidade": 105,
+            "cancelaSeResponder": false
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 3280,
+          "y": 100
+        },
+        "deletable": true
+      },
+      {
+        "id": "cond_2h",
+        "data": {
+          "tipo": "condicao",
+          "config": {
+            "logica": "todas",
+            "regras": [
+              {
+                "tipo": "pix_pendente",
+                "valor": "",
+                "operador": "sim"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 3620,
+          "y": 100
+        },
+        "deletable": true
+      },
+      {
+        "id": "rec_2h",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "espera",
+                "segundos": 3,
+                "digitando": true
+              },
+              {
+                "tipo": "voz",
+                "texto": "[warmly] Oi de novo! Só passando pra lembrar do seu kit, tá? São cento e trinta atividades pra fazer com o seu bebê, mais os quatro bônus... [softly] tudo por dezenove e noventa. Se tiver ficado alguma dúvida, me pergunta aqui que eu te ajudo."
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 3960,
+          "y": 100
+        },
+        "deletable": true
+      },
+      {
+        "id": "espera_20h",
+        "data": {
+          "tipo": "esperar",
+          "config": {
+            "unidade": "horas",
+            "quantidade": 20,
+            "cancelaSeResponder": false
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 4300,
+          "y": 100
+        },
+        "deletable": true
+      },
+      {
+        "id": "cond_20h",
+        "data": {
+          "tipo": "condicao",
+          "config": {
+            "logica": "todas",
+            "regras": [
+              {
+                "tipo": "pix_pendente",
+                "valor": "",
+                "operador": "sim"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 4640,
+          "y": 100
+        },
+        "deletable": true
+      },
+      {
+        "id": "expirou",
+        "data": {
+          "tipo": "mensagem",
+          "config": {
+            "itens": [
+              {
+                "tipo": "texto",
+                "texto": "{nome}, seu Pix expirou ⏳ Se ainda quiser o kit, é só me mandar *QUERO* que eu gero um novo na hora 💛"
+              }
+            ]
+          }
+        },
+        "type": "bloco",
+        "position": {
+          "x": 2600,
+          "y": 280
+        },
+        "deletable": true
+      }
+    ],
+    "edges": [
+      {
+        "id": "e_inicio_seguir_boas_vindas",
+        "source": "inicio",
+        "target": "boas_vindas",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_boas_vindas_seguir_menu_idade",
+        "source": "boas_vindas",
+        "target": "menu_idade",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_menu_idade_sem_resposta_menu_lembrete",
+        "source": "menu_idade",
+        "target": "menu_lembrete",
+        "sourceHandle": "sem_resposta",
+        "targetHandle": null
+      },
+      {
+        "id": "e_menu_idade_opcao_0_fase_gravida",
+        "source": "menu_idade",
+        "target": "fase_gravida",
+        "sourceHandle": "opcao_0",
+        "targetHandle": null
+      },
+      {
+        "id": "e_menu_lembrete_opcao_0_fase_gravida",
+        "source": "menu_lembrete",
+        "target": "fase_gravida",
+        "sourceHandle": "opcao_0",
+        "targetHandle": null
+      },
+      {
+        "id": "e_fase_gravida_seguir_demonstracao",
+        "source": "fase_gravida",
+        "target": "demonstracao",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_menu_idade_opcao_1_fase_0_3",
+        "source": "menu_idade",
+        "target": "fase_0_3",
+        "sourceHandle": "opcao_1",
+        "targetHandle": null
+      },
+      {
+        "id": "e_menu_lembrete_opcao_1_fase_0_3",
+        "source": "menu_lembrete",
+        "target": "fase_0_3",
+        "sourceHandle": "opcao_1",
+        "targetHandle": null
+      },
+      {
+        "id": "e_fase_0_3_seguir_demonstracao",
+        "source": "fase_0_3",
+        "target": "demonstracao",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_menu_idade_opcao_2_fase_4_6",
+        "source": "menu_idade",
+        "target": "fase_4_6",
+        "sourceHandle": "opcao_2",
+        "targetHandle": null
+      },
+      {
+        "id": "e_menu_lembrete_opcao_2_fase_4_6",
+        "source": "menu_lembrete",
+        "target": "fase_4_6",
+        "sourceHandle": "opcao_2",
+        "targetHandle": null
+      },
+      {
+        "id": "e_fase_4_6_seguir_demonstracao",
+        "source": "fase_4_6",
+        "target": "demonstracao",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_menu_idade_opcao_3_fase_7_12",
+        "source": "menu_idade",
+        "target": "fase_7_12",
+        "sourceHandle": "opcao_3",
+        "targetHandle": null
+      },
+      {
+        "id": "e_menu_lembrete_opcao_3_fase_7_12",
+        "source": "menu_lembrete",
+        "target": "fase_7_12",
+        "sourceHandle": "opcao_3",
+        "targetHandle": null
+      },
+      {
+        "id": "e_fase_7_12_seguir_demonstracao",
+        "source": "fase_7_12",
+        "target": "demonstracao",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_demonstracao_seguir_oferta",
+        "source": "demonstracao",
+        "target": "oferta",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_oferta_seguir_objecoes",
+        "source": "oferta",
+        "target": "objecoes",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_objecoes_sem_resposta_reengaja",
+        "source": "objecoes",
+        "target": "reengaja",
+        "sourceHandle": "sem_resposta",
+        "targetHandle": null
+      },
+      {
+        "id": "e_reengaja_seguir_objecoes_2",
+        "source": "reengaja",
+        "target": "objecoes_2",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_objecoes_2_comprar_pix",
+        "source": "objecoes_2",
+        "target": "pix",
+        "sourceHandle": "comprar",
+        "targetHandle": null
+      },
+      {
+        "id": "e_objecoes_2_sem_resposta_downsell",
+        "source": "objecoes_2",
+        "target": "downsell",
+        "sourceHandle": "sem_resposta",
+        "targetHandle": null
+      },
+      {
+        "id": "e_downsell_recusou_despedida",
+        "source": "downsell",
+        "target": "despedida",
+        "sourceHandle": "recusou",
+        "targetHandle": null
+      },
+      {
+        "id": "e_downsell_sem_resposta_despedida",
+        "source": "downsell",
+        "target": "despedida",
+        "sourceHandle": "sem_resposta",
+        "targetHandle": null
+      },
+      {
+        "id": "e_downsell_aceitou_pix_down",
+        "source": "downsell",
+        "target": "pix_down",
+        "sourceHandle": "aceitou",
+        "targetHandle": null
+      },
+      {
+        "id": "e_pix_down_pagou_marca_essencial",
+        "source": "pix_down",
+        "target": "marca_essencial",
+        "sourceHandle": "pagou",
+        "targetHandle": null
+      },
+      {
+        "id": "e_marca_essencial_seguir_entrega_down",
+        "source": "marca_essencial",
+        "target": "entrega_down",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_pix_down_nao_pagou_lembrete_down",
+        "source": "pix_down",
+        "target": "lembrete_down",
+        "sourceHandle": "nao_pagou",
+        "targetHandle": null
+      },
+      {
+        "id": "e_entrega_down_seguir_espera_upgrade",
+        "source": "entrega_down",
+        "target": "espera_upgrade",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_espera_upgrade_seguir_upgrade",
+        "source": "espera_upgrade",
+        "target": "upgrade",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_upgrade_aceitou_pix",
+        "source": "upgrade",
+        "target": "pix",
+        "sourceHandle": "aceitou",
+        "targetHandle": null
+      },
+      {
+        "id": "e_objecoes_comprar_pix",
+        "source": "objecoes",
+        "target": "pix",
+        "sourceHandle": "comprar",
+        "targetHandle": null
+      },
+      {
+        "id": "e_pix_pagou_marca_comprador",
+        "source": "pix",
+        "target": "marca_comprador",
+        "sourceHandle": "pagou",
+        "targetHandle": null
+      },
+      {
+        "id": "e_marca_comprador_seguir_entrega",
+        "source": "marca_comprador",
+        "target": "entrega",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_entrega_seguir_agradecimento",
+        "source": "entrega",
+        "target": "agradecimento",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_agradecimento_seguir_espera_upsell",
+        "source": "agradecimento",
+        "target": "espera_upsell",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_espera_upsell_seguir_upsell_audio",
+        "source": "espera_upsell",
+        "target": "upsell_audio",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_upsell_audio_seguir_upsell",
+        "source": "upsell_audio",
+        "target": "upsell",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_upsell_aceitou_pix_upsell",
+        "source": "upsell",
+        "target": "pix_upsell",
+        "sourceHandle": "aceitou",
+        "targetHandle": null
+      },
+      {
+        "id": "e_pix_upsell_pagou_entrega_upsell",
+        "source": "pix_upsell",
+        "target": "entrega_upsell",
+        "sourceHandle": "pagou",
+        "targetHandle": null
+      },
+      {
+        "id": "e_pix_upsell_nao_pagou_lembrete_upsell",
+        "source": "pix_upsell",
+        "target": "lembrete_upsell",
+        "sourceHandle": "nao_pagou",
+        "targetHandle": null
+      },
+      {
+        "id": "e_upsell_recusou_fechamento",
+        "source": "upsell",
+        "target": "fechamento",
+        "sourceHandle": "recusou",
+        "targetHandle": null
+      },
+      {
+        "id": "e_upsell_sem_resposta_fechamento",
+        "source": "upsell",
+        "target": "fechamento",
+        "sourceHandle": "sem_resposta",
+        "targetHandle": null
+      },
+      {
+        "id": "e_entrega_upsell_seguir_fechamento",
+        "source": "entrega_upsell",
+        "target": "fechamento",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_fechamento_seguir_espera_posvenda",
+        "source": "fechamento",
+        "target": "espera_posvenda",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_espera_posvenda_seguir_posvenda",
+        "source": "espera_posvenda",
+        "target": "posvenda",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_pix_nao_pagou_marca_pendente",
+        "source": "pix",
+        "target": "marca_pendente",
+        "sourceHandle": "nao_pagou",
+        "targetHandle": null
+      },
+      {
+        "id": "e_marca_pendente_seguir_rec_15min",
+        "source": "marca_pendente",
+        "target": "rec_15min",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_rec_15min_seguir_espera_2h",
+        "source": "rec_15min",
+        "target": "espera_2h",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_espera_2h_seguir_cond_2h",
+        "source": "espera_2h",
+        "target": "cond_2h",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_cond_2h_sim_rec_2h",
+        "source": "cond_2h",
+        "target": "rec_2h",
+        "sourceHandle": "sim",
+        "targetHandle": null
+      },
+      {
+        "id": "e_rec_2h_seguir_espera_20h",
+        "source": "rec_2h",
+        "target": "espera_20h",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_espera_20h_seguir_cond_20h",
+        "source": "espera_20h",
+        "target": "cond_20h",
+        "sourceHandle": "seguir",
+        "targetHandle": null
+      },
+      {
+        "id": "e_cond_20h_sim_downsell",
+        "source": "cond_20h",
+        "target": "downsell",
+        "sourceHandle": "sim",
+        "targetHandle": null
+      },
+      {
+        "id": "e_pix_expirou_expirou",
+        "source": "pix",
+        "target": "expirou",
+        "sourceHandle": "expirou",
+        "targetHandle": null
+      }
+    ]
+  },
+  "referencias": {
+    "produtos": {
+      "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e01": {
+        "nome": "Kit Descobertas do Bebê",
+        "preco_centavos": 1990
+      },
+      "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e02": {
+        "nome": "Kit Descobertas 1 a 2 Anos",
+        "preco_centavos": 2790
+      },
+      "6d1f3c2a-4b8e-4c1a-9d2e-0a1b2c3d4e03": {
+        "nome": "Kit Descobertas Essencial (0 a 6 meses)",
+        "preco_centavos": 990
+      }
+    },
+    "funis": {},
+    "colunas": {}
+  }
+}
