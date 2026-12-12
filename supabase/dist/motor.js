@@ -2760,6 +2760,36 @@ async function gerar(db2, donoId, c, texto, chave, fmt = "mp3") {
   if (error) throw new Error(`não consegui guardar o áudio (${error.message})`);
   return publica;
 }
+async function narracaoComTempos(db2, donoId, texto, nome) {
+  const c = await configVoz(db2, donoId);
+  if (!c?.apikey || !c.voice_id) throw new Error("voz clonada não configurada");
+  const tentar = async (modelo) => {
+    const r = await fetch(`${API}/text-to-speech/${encodeURIComponent(c.voice_id)}/with-timestamps?output_format=mp3_44100_128`, {
+      method: "POST",
+      headers: { "xi-api-key": c.apikey, "content-type": "application/json" },
+      body: JSON.stringify({ text: modelo === MODELOS.natural ? texto : semEtiquetas(texto), model_id: modelo, voice_settings: ajustes(modelo) }),
+      signal: AbortSignal.timeout(12e4)
+    });
+    if (!r.ok) throw erroEleven(r.status, await r.text());
+    return await r.json();
+  };
+  let j;
+  try {
+    j = await tentar(MODELOS[modeloValido(c.modelo)]);
+  } catch (e) {
+    if (/chave de API|créditos/i.test(e.message)) throw e;
+    j = await tentar(MODELOS.qualidade);
+  }
+  const bin = Uint8Array.from(atob(j.audio_base64), (ch) => ch.charCodeAt(0));
+  const seguro = nome.replace(/[^a-z0-9_-]/gi, "-").slice(0, 60);
+  const mp3 = `${donoId}/narracoes/${seguro}.mp3`;
+  const tempos = `${donoId}/narracoes/${seguro}.txt`;
+  const up1 = await db2.storage.from("voz").upload(mp3, bin, { contentType: "audio/mpeg", upsert: true });
+  if (up1.error) throw new Error(`não consegui guardar o mp3 (${up1.error.message})`);
+  const up2 = await db2.storage.from("midias").upload(tempos, new TextEncoder().encode(JSON.stringify(j.alignment ?? j.normalized_alignment ?? null)), { contentType: "text/plain", upsert: true });
+  if (up2.error) throw new Error(`não consegui guardar os tempos (${up2.error.message})`);
+  return { mp3: db2.storage.from("voz").getPublicUrl(mp3).data.publicUrl, tempos: db2.storage.from("midias").getPublicUrl(tempos).data.publicUrl };
+}
 
 // supabase/functions/motor/index.ts
 var db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), {
@@ -3520,6 +3550,15 @@ Deno.serve(async (req) => {
     if (rota === "/evolution" && req.method === "POST") return await evolution(req, cfg);
     if (rota === "/oficial" && (req.method === "POST" || req.method === "GET")) return await oficial(req, cfg);
     if (rota === "/relogio" && req.method === "POST") return await relogio(req, cfg);
+    if (rota === "/narrar" && req.method === "POST") {
+      if (!cfg.segredo_relogio || req.headers.get("x-segredo") !== cfg.segredo_relogio) return json({ erro: "segredo inválido" }, 401);
+      const corpo = await req.json().catch(() => ({}));
+      try {
+        return json(await narracaoComTempos(db, String(corpo.dono_id ?? ""), String(corpo.texto ?? "").slice(0, 3e3), String(corpo.nome ?? "narracao")));
+      } catch (e) {
+        return json({ erro: e.message }, 400);
+      }
+    }
     if (rota === "/pagbank" && req.method === "POST") return await avisoPagBank(req, cfg);
     if (rota === "/livepix" && req.method === "POST") return await avisoLivePix(req, cfg);
     if (rota === "/asaas" && req.method === "POST") return await avisoAsaas(req, cfg);

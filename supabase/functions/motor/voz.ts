@@ -112,3 +112,36 @@ async function gerar(db: SupabaseClient, donoId: string, c: ConfigVoz, texto: st
   if (error) throw new Error(`não consegui guardar o áudio (${error.message})`);
   return publica;
 }
+
+/** Narração longa (anúncio) com a voz clonada + tempo de cada caractere, para legendar. Guarda o mp3 no bucket "voz"
+ *  e o alinhamento (JSON em .txt) no bucket "midias". Devolve as URLs públicas. */
+export async function narracaoComTempos(db: SupabaseClient, donoId: string, texto: string, nome: string) {
+  const c = await configVoz(db, donoId);
+  if (!c?.apikey || !c.voice_id) throw new Error("voz clonada não configurada");
+  const tentar = async (modelo: string) => {
+    const r = await fetch(`${API}/text-to-speech/${encodeURIComponent(c.voice_id!)}/with-timestamps?output_format=mp3_44100_128`, {
+      method: "POST",
+      headers: { "xi-api-key": c.apikey, "content-type": "application/json" },
+      body: JSON.stringify({ text: modelo === MODELOS.natural ? texto : semEtiquetas(texto), model_id: modelo, voice_settings: ajustes(modelo) }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (!r.ok) throw erroEleven(r.status, await r.text());
+    return (await r.json()) as { audio_base64: string; alignment?: unknown; normalized_alignment?: unknown };
+  };
+  let j;
+  try {
+    j = await tentar(MODELOS[modeloValido(c.modelo)]);
+  } catch (e) {
+    if (/chave de API|créditos/i.test((e as Error).message)) throw e;
+    j = await tentar(MODELOS.qualidade);
+  }
+  const bin = Uint8Array.from(atob(j.audio_base64), (ch) => ch.charCodeAt(0));
+  const seguro = nome.replace(/[^a-z0-9_-]/gi, "-").slice(0, 60);
+  const mp3 = `${donoId}/narracoes/${seguro}.mp3`;
+  const tempos = `${donoId}/narracoes/${seguro}.txt`;
+  const up1 = await db.storage.from("voz").upload(mp3, bin, { contentType: "audio/mpeg", upsert: true });
+  if (up1.error) throw new Error(`não consegui guardar o mp3 (${up1.error.message})`);
+  const up2 = await db.storage.from("midias").upload(tempos, new TextEncoder().encode(JSON.stringify(j.alignment ?? j.normalized_alignment ?? null)), { contentType: "text/plain", upsert: true });
+  if (up2.error) throw new Error(`não consegui guardar os tempos (${up2.error.message})`);
+  return { mp3: db.storage.from("voz").getPublicUrl(mp3).data.publicUrl, tempos: db.storage.from("midias").getPublicUrl(tempos).data.publicUrl };
+}

@@ -15,7 +15,7 @@ import { escolherFunil, type FunilEntrada } from "./entrada.ts";
 import { MARCA_CHAVE, chaveEnviada, conferirComprovante, pareceChavePix } from "./comprovante.ts";
 import { MODELO_PADRAO, responderIA, testarIA, type Provedor } from "./ia.ts";
 import { ETIQUETA_SAIR, ehPedidoSair, processarDisparos } from "./disparos.ts";
-import { audioComVoz } from "./voz.ts";
+import { audioComVoz, narracaoComTempos } from "./voz.ts";
 import { cobrancaLivePixPaga, configGateway, pagamentoLivePix, pedidoPago, pixAsaasPago, rotaGateway, type ConfigGateway } from "./gateway.ts";
 
 const db: SupabaseClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -998,6 +998,16 @@ Deno.serve(async (req) => {
     if (rota === "/evolution" && req.method === "POST") return await evolution(req, cfg);
     if (rota === "/oficial" && (req.method === "POST" || req.method === "GET")) return await oficial(req, cfg);
     if (rota === "/relogio" && req.method === "POST") return await relogio(req, cfg);
+    if (rota === "/narrar" && req.method === "POST") {
+      // narração de anúncio com a voz clonada (uso interno: mesmo segredo do relógio)
+      if (!cfg.segredo_relogio || req.headers.get("x-segredo") !== cfg.segredo_relogio) return json({ erro: "segredo inválido" }, 401);
+      const corpo = await req.json().catch(() => ({}));
+      try {
+        return json(await narracaoComTempos(db, String(corpo.dono_id ?? ""), String(corpo.texto ?? "").slice(0, 3000), String(corpo.nome ?? "narracao")));
+      } catch (e) {
+        return json({ erro: (e as Error).message }, 400);
+      }
+    }
     if (rota === "/pagbank" && req.method === "POST") return await avisoPagBank(req, cfg);
     if (rota === "/livepix" && req.method === "POST") return await avisoLivePix(req, cfg);
     if (rota === "/asaas" && req.method === "POST") return await avisoAsaas(req, cfg);
