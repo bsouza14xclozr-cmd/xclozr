@@ -42,7 +42,7 @@ OS 4 BÔNUS (vão de presente):
 Total dos bônus: R$ 118.
 
 OUTROS PRODUTOS DA LINHA (só mencione se fizer sentido):
-- Kit Descobertas 1 a 2 Anos: continuação com 60 atividades para o segundo ano, R$ 27,90 (é oferecido depois da compra).
+- Kit Descobertas 1 a 2 Anos (42 págs.): continuação com 60 atividades para o segundo ano, em 4 faixas de 15 atividades: 12 a 15 meses "Primeiros passos pelo mundo"; 15 a 18 meses "Eu consigo sozinho"; 18 a 21 meses "Faz de conta e frases curtinhas"; 21 a 24 meses "Quase dois anos de descobertas". Áreas: motor, motor fino, linguagem, cognitivo, autonomia, socioemocional. Exemplos: "Empurra e anda", "Torre de cinco", "Frases de duas palavras", "Cozinha de faz de conta", "Escova os dentes brincando". Tem planejador semanal. R$ 27,90, oferecido logo depois da compra do kit.
 - Kit Descobertas Essencial: 78 atividades de 0 a 6 meses, sem os bônus, R$ 9,90.
 
 PAGAMENTO: só Pix, por isso a entrega é na hora. Não tem cartão nem boleto. Não é impresso e não vai pelo correio.
@@ -152,7 +152,7 @@ liga("agradecimento", "espera_upsell")
 msg("upsell_audio", [esp(3), voz("[warmly] Ah, e antes de você ir... deixa eu te contar uma coisa. O primeiro aninho passa voando, né? [laughs softly] E depois dele vem uma fase linda: ele começa a andar, a falar as primeiras palavrinhas, a querer fazer tudo sozinho. Por isso eu preparei o Kit Descobertas de um a dois anos, com sessenta atividades pra essa fase, no mesmo jeitinho desse. [excited] Pra quem levou o kit hoje, ele sai por vinte e sete e noventa. Se quiser já deixar guardado, é só me responder sim aqui embaixo, tá?")], 3960, -300)
 liga("espera_upsell", "upsell_audio")
 no("upsell", "upsell", {"produtoId": UP, "palavrasSim": "sim, quero, manda, bora, pode, gera, aceito, claro, ok", "esperarMin": 30,
-    "texto": "👣 *Kit Descobertas 1 a 2 Anos*\n60 atividades para o segundo ano: andar, falar, brincar e ganhar autonomia, no mesmo formato do kit.\n\nSó hoje, pra quem levou o kit: *R$27,90*\n\nQuer que eu gere o Pix? É só responder *SIM* 😉"}, 4300, -300)
+    "texto": "👣 *Kit Descobertas 1 a 2 Anos*\n60 atividades para o segundo ano, em 4 fases (12–15, 15–18, 18–21 e 21–24 meses): andar, falar, imaginar e fazer sozinho, no mesmo formato do kit.\n\nSó hoje, pra quem levou o kit: *R$27,90*\n\nQuer que eu gere o Pix? É só responder *SIM* 😉"}, 4300, -300)
 liga("upsell_audio", "upsell")
 pix("pix_upsell", "R$27,90", "Kit Descobertas 1 a 2 Anos", UP, 4300, -560, esperar=30)
 no("entrega_upsell", "entregar", {"texto": "Pagamento confirmado! 💛 Aqui está o seu *Kit Descobertas 1 a 2 Anos* 👇 Guarde pra quando ele fizer 1 aninho 🎂", "produtoId": UP}, 4640, -560)
