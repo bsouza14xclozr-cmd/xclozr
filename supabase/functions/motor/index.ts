@@ -428,7 +428,7 @@ async function enviarManual(req: Request) {
   if (corpo.produto_id) {
     const { data: p } = await db
       .from("produtos")
-      .select("id, nome, preco_centavos, entrega_tipo, entrega_conteudo, mensagem_entrega")
+      .select("id, nome, preco_centavos, entrega_tipo, entrega_conteudo, mensagem_entrega, bonus")
       .eq("id", String(corpo.produto_id))
       .eq("dono_id", donoId)
       .maybeSingle();
@@ -436,8 +436,7 @@ async function enviarManual(req: Request) {
     if (!p.entrega_conteudo) return json({ erro: `O produto “${p.nome}” não tem arquivo/link de entrega cadastrado (Produtos e Pix).` }, 400);
     const msg = String(corpo.texto ?? "").trim() || M.preencher(p.mensagem_entrega || "Aqui está o seu {produto} 👇", contato, { produto: p.nome, preco: (p.preco_centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) });
     if (msg) saidas.push({ tipo: "texto", texto: msg.slice(0, 4000), esperaMs: 1500 });
-    if (p.entrega_tipo === "arquivo") saidas.push({ tipo: "arquivo", url: p.entrega_conteudo, nome: p.nome, esperaMs: 1500 });
-    else saidas.push({ tipo: "texto", texto: p.entrega_conteudo, esperaMs: 1200 });
+    saidas.push(...M.saidasDoProduto(p as M.Produto, 1500));
     produtoEntregue = { id: p.id, preco_centavos: p.preco_centavos, nome: p.nome };
   } else if (corpo.midia) {
     const m = corpo.midia as { url?: string; tipo?: string; nome?: string };

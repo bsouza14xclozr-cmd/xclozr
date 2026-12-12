@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Card, EmptyState } from "@/components/ui";
 import { brl, paraCentavos, paraInput } from "@/lib/dinheiro";
-import { ArquivoProduto } from "./ArquivoProduto";
+import { ArquivoProduto, BonusProduto, type Bonus } from "./ArquivoProduto";
 import { ConexaoAsaas, ConexaoLivePix, ConexaoPagBank } from "./ConexaoGateway";
 
 export type EntregaTipo = "link" | "arquivo" | "codigo";
@@ -19,6 +19,7 @@ export type Produto = {
   entrega_tipo: EntregaTipo;
   entrega_conteudo: string | null;
   mensagem_entrega: string | null;
+  bonus: Bonus[] | null;
   ativo: boolean;
 };
 
@@ -185,6 +186,7 @@ const VAZIO: NovoProduto = {
   entrega_tipo: "link",
   entrega_conteudo: "",
   mensagem_entrega: "Pagamento confirmado! ✅ Aqui está seu acesso:",
+  bonus: [],
   ativo: true,
 };
 
@@ -298,6 +300,11 @@ function FormProduto({
         </div>
       </div>
 
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] text-suave">Bônus (arquivos extras que vão junto)</span>
+        <BonusProduto bonus={p.bonus ?? []} onChange={(b) => setP({ ...p, bonus: b })} inputCls={inputCls} />
+      </div>
+
       <label className="flex items-center gap-3 text-sm">
         <input type="checkbox" className="h-4 w-4 accent-limao" checked={p.ativo} onChange={(e) => setP({ ...p, ativo: e.target.checked })} />
         Produto ativo (aparece nos blocos do funil)
@@ -393,6 +400,7 @@ export function ProdutosView({
                   <span className="text-xs text-suave">
                     Entrega: {ENTREGAS.find((e) => e.valor === p.entrega_tipo)?.nome}
                     {!p.entrega_conteudo && <span className="text-laranja"> · falta o conteúdo da entrega</span>}
+                    {(p.bonus?.length ?? 0) > 0 && <span> · 🎁 {p.bonus!.length} bônus</span>}
                   </span>
                 </div>
                 <div className="flex flex-col items-end gap-0.5">

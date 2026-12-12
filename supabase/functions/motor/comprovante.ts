@@ -279,13 +279,14 @@ async function registrarPago(d: Deps, ctx: M.Ctx, donoId: string, c: M.Contato, 
 
   // c) não achou o produto no funil: entrega o produto do preço (se houver) e avisa você
   const { data: p } = produtoId
-    ? await d.db.from("produtos").select("nome, entrega_tipo, entrega_conteudo, mensagem_entrega").eq("id", produtoId).maybeSingle()
+    ? await d.db.from("produtos").select("id, nome, preco_centavos, entrega_tipo, entrega_conteudo, mensagem_entrega, bonus").eq("id", produtoId).maybeSingle()
     : { data: null };
   if (p?.entrega_conteudo) {
     await falar(ctx, c, M.preencher(p.mensagem_entrega || "Pagamento confirmado! 🙏 Aqui está o seu {produto} 👇", c, { produto: p.nome }));
-    const s: M.Saida = p.entrega_tipo === "arquivo" ? { tipo: "arquivo", url: p.entrega_conteudo, nome: p.nome, esperaMs: 1500 } : { tipo: "texto", texto: p.entrega_conteudo, esperaMs: 1200 };
-    await ctx.envio.enviar(c, s);
-    await ctx.store.registrarMensagemRobo(c, s);
+    for (const s of M.saidasDoProduto(p as M.Produto, 1500)) {
+      await ctx.envio.enviar(c, s);
+      await ctx.store.registrarMensagemRobo(c, s);
+    }
   } else {
     await falar(ctx, c, "Pagamento confirmado! Muito obrigado 🙏");
   }

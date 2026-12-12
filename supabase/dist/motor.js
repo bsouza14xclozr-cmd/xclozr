@@ -2,6 +2,16 @@
 import { createClient } from "@supabase/supabase-js";
 
 // supabase/functions/motor/motor.ts
+function saidasDoProduto(p, esperaMs = 1e3) {
+  const s = [];
+  if (p.entrega_conteudo) {
+    s.push(p.entrega_tipo === "arquivo" ? { tipo: "arquivo", url: p.entrega_conteudo, nome: p.nome, esperaMs } : { tipo: "texto", texto: p.entrega_conteudo, esperaMs });
+  }
+  for (const b of Array.isArray(p.bonus) ? p.bonus : []) {
+    if (b?.url) s.push({ tipo: "arquivo", url: b.url, nome: b.nome || "Bônus", esperaMs: 2500 });
+  }
+  return s;
+}
 var MAX_PASSOS = 60;
 function normalizar(s) {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -455,13 +465,7 @@ ${pix.link}`, esperaMs: 800 });
       const produto = cfg.produtoId ? await ctx.store.produto(String(cfg.produtoId)) : null;
       const texto = cfg.texto || produto?.mensagem_entrega || "Pagamento confirmado! ✅";
       await enviarTexto(ctx, c, preencher(texto, c, produto ? { produto: produto.nome, preco: brl(produto.preco_centavos) } : {}));
-      if (produto?.entrega_conteudo) {
-        if (produto.entrega_tipo === "arquivo") {
-          await enviar(ctx, c, { tipo: "arquivo", url: produto.entrega_conteudo, nome: produto.nome, esperaMs: 1e3 });
-        } else {
-          await enviar(ctx, c, { tipo: "texto", texto: produto.entrega_conteudo, esperaMs: 1e3 });
-        }
-      }
+      if (produto) for (const s of saidasDoProduto(produto)) await enviar(ctx, c, s);
       return { saida: "seguir" };
     }
     case "integracao": {
@@ -771,10 +775,7 @@ async function pixPago(ctx, c, pagamentoId) {
     const bump = await ctx.store.produto(ativo.bump);
     if (bump) {
       await enviarTexto(ctx, c, preencher(bump.mensagem_entrega || "🎁 E aqui está o {produto} que você levou junto:", c, { produto: bump.nome, preco: brl(bump.preco_centavos) }));
-      if (bump.entrega_conteudo) {
-        if (bump.entrega_tipo === "arquivo") await enviar(ctx, c, { tipo: "arquivo", url: bump.entrega_conteudo, nome: bump.nome, esperaMs: 1e3 });
-        else await enviar(ctx, c, { tipo: "texto", texto: bump.entrega_conteudo, esperaMs: 1e3 });
-      }
+      for (const s of saidasDoProduto(bump)) await enviar(ctx, c, s);
     }
   }
   await executarDesde(ctx, c, funil, proximo(funil, ativo.bloco, "pagou"), "");
@@ -1218,7 +1219,7 @@ function criarStore(db2, donoId) {
       return f;
     },
     async produto(id) {
-      const { data } = await db2.from("produtos").select("id, nome, preco_centavos, entrega_tipo, entrega_conteudo, mensagem_entrega").eq("id", id).eq("dono_id", donoId).maybeSingle();
+      const { data } = await db2.from("produtos").select("id, nome, preco_centavos, entrega_tipo, entrega_conteudo, mensagem_entrega, bonus").eq("id", id).eq("dono_id", donoId).maybeSingle();
       return data ?? null;
     },
     async colunaDoEvento(_dono, ev) {
@@ -2547,12 +2548,13 @@ async function registrarPago(d, ctx, donoId, c, gateway2, gatewayId, valor) {
     await pixPago(ctx, c, novo.id);
     return;
   }
-  const { data: p } = produtoId ? await d.db.from("produtos").select("nome, entrega_tipo, entrega_conteudo, mensagem_entrega").eq("id", produtoId).maybeSingle() : { data: null };
+  const { data: p } = produtoId ? await d.db.from("produtos").select("id, nome, preco_centavos, entrega_tipo, entrega_conteudo, mensagem_entrega, bonus").eq("id", produtoId).maybeSingle() : { data: null };
   if (p?.entrega_conteudo) {
     await falar(ctx, c, preencher(p.mensagem_entrega || "Pagamento confirmado! 🙏 Aqui está o seu {produto} 👇", c, { produto: p.nome }));
-    const s = p.entrega_tipo === "arquivo" ? { tipo: "arquivo", url: p.entrega_conteudo, nome: p.nome, esperaMs: 1500 } : { tipo: "texto", texto: p.entrega_conteudo, esperaMs: 1200 };
-    await ctx.envio.enviar(c, s);
-    await ctx.store.registrarMensagemRobo(c, s);
+    for (const s of saidasDoProduto(p, 1500)) {
+      await ctx.envio.enviar(c, s);
+      await ctx.store.registrarMensagemRobo(c, s);
+    }
   } else {
     await falar(ctx, c, "Pagamento confirmado! Muito obrigado 🙏");
   }
@@ -3097,13 +3099,12 @@ async function enviarManual(req) {
   const saidas = [];
   let produtoEntregue = null;
   if (corpo.produto_id) {
-    const { data: p } = await db.from("produtos").select("id, nome, preco_centavos, entrega_tipo, entrega_conteudo, mensagem_entrega").eq("id", String(corpo.produto_id)).eq("dono_id", donoId).maybeSingle();
+    const { data: p } = await db.from("produtos").select("id, nome, preco_centavos, entrega_tipo, entrega_conteudo, mensagem_entrega, bonus").eq("id", String(corpo.produto_id)).eq("dono_id", donoId).maybeSingle();
     if (!p) return json({ erro: "produto não encontrado" }, 404);
     if (!p.entrega_conteudo) return json({ erro: `O produto “${p.nome}” não tem arquivo/link de entrega cadastrado (Produtos e Pix).` }, 400);
     const msg = String(corpo.texto ?? "").trim() || preencher(p.mensagem_entrega || "Aqui está o seu {produto} 👇", contato, { produto: p.nome, preco: (p.preco_centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) });
     if (msg) saidas.push({ tipo: "texto", texto: msg.slice(0, 4e3), esperaMs: 1500 });
-    if (p.entrega_tipo === "arquivo") saidas.push({ tipo: "arquivo", url: p.entrega_conteudo, nome: p.nome, esperaMs: 1500 });
-    else saidas.push({ tipo: "texto", texto: p.entrega_conteudo, esperaMs: 1200 });
+    saidas.push(...saidasDoProduto(p, 1500));
     produtoEntregue = { id: p.id, preco_centavos: p.preco_centavos, nome: p.nome };
   } else if (corpo.midia) {
     const m = corpo.midia;

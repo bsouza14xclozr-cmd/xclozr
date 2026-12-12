@@ -47,7 +47,7 @@ export function criarStore(db: SupabaseClient, donoId: string): Store {
     async produto(id) {
       const { data } = await db
         .from("produtos")
-        .select("id, nome, preco_centavos, entrega_tipo, entrega_conteudo, mensagem_entrega")
+        .select("id, nome, preco_centavos, entrega_tipo, entrega_conteudo, mensagem_entrega, bonus")
         .eq("id", id)
         .eq("dono_id", donoId)
         .maybeSingle();

@@ -55,7 +55,20 @@ export type Produto = {
   entrega_tipo: "link" | "arquivo" | "codigo";
   entrega_conteudo: string | null;
   mensagem_entrega: string | null;
+  bonus?: { nome?: string; url: string }[] | null;
 };
+
+/** O que o cliente recebe de um produto: o conteúdo principal e, depois, cada arquivo bônus. */
+export function saidasDoProduto(p: Produto, esperaMs = 1000): Saida[] {
+  const s: Saida[] = [];
+  if (p.entrega_conteudo) {
+    s.push(p.entrega_tipo === "arquivo" ? { tipo: "arquivo", url: p.entrega_conteudo, nome: p.nome, esperaMs } : { tipo: "texto", texto: p.entrega_conteudo, esperaMs });
+  }
+  for (const b of Array.isArray(p.bonus) ? p.bonus : []) {
+    if (b?.url) s.push({ tipo: "arquivo", url: b.url, nome: b.nome || "Bônus", esperaMs: 2500 });
+  }
+  return s;
+}
 
 export type Evento = "novo_contato" | "respondeu" | "pix_gerado" | "pagou" | "pix_expirou" | "upsell_aceito" | "humano";
 
@@ -663,13 +676,7 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
       const produto = cfg.produtoId ? await ctx.store.produto(String(cfg.produtoId)) : null;
       const texto = cfg.texto || produto?.mensagem_entrega || "Pagamento confirmado! ✅";
       await enviarTexto(ctx, c, preencher(texto, c, produto ? { produto: produto.nome, preco: brl(produto.preco_centavos) } : {}));
-      if (produto?.entrega_conteudo) {
-        if (produto.entrega_tipo === "arquivo") {
-          await enviar(ctx, c, { tipo: "arquivo", url: produto.entrega_conteudo, nome: produto.nome, esperaMs: 1000 });
-        } else {
-          await enviar(ctx, c, { tipo: "texto", texto: produto.entrega_conteudo, esperaMs: 1000 });
-        }
-      }
+      if (produto) for (const s of saidasDoProduto(produto)) await enviar(ctx, c, s);
       return { saida: "seguir" };
     }
 
@@ -1036,10 +1043,7 @@ export async function pixPago(ctx: Ctx, c: Contato, pagamentoId: string) {
     const bump = await ctx.store.produto(ativo.bump);
     if (bump) {
       await enviarTexto(ctx, c, preencher(bump.mensagem_entrega || "🎁 E aqui está o {produto} que você levou junto:", c, { produto: bump.nome, preco: brl(bump.preco_centavos) }));
-      if (bump.entrega_conteudo) {
-        if (bump.entrega_tipo === "arquivo") await enviar(ctx, c, { tipo: "arquivo", url: bump.entrega_conteudo, nome: bump.nome, esperaMs: 1000 });
-        else await enviar(ctx, c, { tipo: "texto", texto: bump.entrega_conteudo, esperaMs: 1000 });
-      }
+      for (const s of saidasDoProduto(bump)) await enviar(ctx, c, s);
     }
   }
   await executarDesde(ctx, c, funil, proximo(funil, ativo.bloco, "pagou"), "");

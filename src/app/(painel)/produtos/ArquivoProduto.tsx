@@ -15,6 +15,97 @@ function nomeDaUrl(url: string) {
   return ultimo.replace(/^[0-9a-f]{8}-/, "");
 }
 
+/** Sobe um arquivo para o Storage do XClozr e devolve o link público. */
+export async function subirArquivo(arquivo: File): Promise<string> {
+  if (arquivo.size > LIMITE_MB * 1024 * 1024) throw new Error(`Arquivo maior que ${LIMITE_MB} MB. Comprima o PDF (ex.: ilovepdf.com → Comprimir).`);
+  const supabase = createClient();
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) throw new Error("Entre de novo no XClozr.");
+  const caminho = `${u.user.id}/produtos/${crypto.randomUUID().slice(0, 8)}-${nomeSeguro(arquivo.name)}`;
+  const { error } = await supabase.storage.from("midias").upload(caminho, arquivo, { contentType: arquivo.type || "application/pdf", upsert: false });
+  if (error) throw new Error("Não consegui enviar o arquivo. Confira se é PDF (ou outro documento) e tente de novo.");
+  return supabase.storage.from("midias").getPublicUrl(caminho).data.publicUrl;
+}
+
+export type Bonus = { nome: string; url: string };
+
+/** Lista de arquivos bônus: vão logo depois do arquivo principal, um por um. */
+export function BonusProduto({ bonus, onChange, inputCls }: { bonus: Bonus[]; onChange: (b: Bonus[]) => void; inputCls: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [progresso, setProgresso] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function enviar(arquivos: File[]) {
+    setErro(null);
+    let lista = [...bonus];
+    for (const [i, f] of arquivos.entries()) {
+      setProgresso(`Enviando ${i + 1} de ${arquivos.length}: ${f.name}`);
+      try {
+        const url = await subirArquivo(f);
+        lista = [...lista, { nome: f.name.replace(/\.[^.]+$/, ""), url }];
+        onChange(lista);
+      } catch (e) {
+        setErro(`${f.name}: ${(e as Error).message}`);
+      }
+    }
+    setProgresso(null);
+    if (ref.current) ref.current.value = "";
+  }
+
+  const mover = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= bonus.length) return;
+    const l = [...bonus];
+    [l[i], l[j]] = [l[j], l[i]];
+    onChange(l);
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <input ref={ref} type="file" multiple accept={ACEITA} className="hidden" onChange={(e) => e.target.files?.length && void enviar([...e.target.files])} />
+      {bonus.map((b, i) => (
+        <div key={b.url + i} className="flex min-w-0 items-center gap-2 rounded-[10px] border border-borda bg-fundo p-2">
+          <span aria-hidden className="shrink-0">🎁</span>
+          <input
+            className={`${inputCls} min-w-0 flex-1`}
+            value={b.nome}
+            aria-label={`Nome do bônus ${i + 1}`}
+            onChange={(e) => onChange(bonus.map((x, k) => (k === i ? { ...x, nome: e.target.value } : x)))}
+          />
+          <a href={b.url} target="_blank" rel="noreferrer" className="shrink-0 text-xs text-limao hover:underline">
+            Abrir
+          </a>
+          <button type="button" onClick={() => mover(i, -1)} disabled={i === 0} className="shrink-0 px-1 text-xs text-suave hover:text-texto disabled:opacity-30" aria-label="Subir">
+            ▲
+          </button>
+          <button type="button" onClick={() => mover(i, 1)} disabled={i === bonus.length - 1} className="shrink-0 px-1 text-xs text-suave hover:text-texto disabled:opacity-30" aria-label="Descer">
+            ▼
+          </button>
+          <button type="button" onClick={() => onChange(bonus.filter((_, k) => k !== i))} className="shrink-0 text-xs text-suave hover:text-vermelho">
+            Remover
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => ref.current?.click()}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          if (e.dataTransfer.files?.length) void enviar([...e.dataTransfer.files]);
+        }}
+        disabled={progresso !== null || bonus.length >= 20}
+        className="flex min-h-14 items-center justify-center gap-2 rounded-[10px] border-2 border-dashed border-borda bg-fundo p-3 text-sm hover:border-limao/60 disabled:opacity-70"
+      >
+        <b>{progresso ?? "+ Adicionar bônus"}</b>
+        {!progresso && <span className="text-[11px] text-suave">pode escolher vários de uma vez · até {LIMITE_MB} MB cada</span>}
+      </button>
+      {erro && <p className="text-xs text-vermelho">{erro}</p>}
+      <p className="text-[11px] text-suave">Os bônus vão logo depois do produto principal, nesta ordem, com o nome que estiver aqui.</p>
+    </div>
+  );
+}
+
 export function ArquivoProduto({ url, onChange, inputCls }: { url: string; onChange: (url: string) => void; inputCls: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const [progresso, setProgresso] = useState<string | null>(null);
