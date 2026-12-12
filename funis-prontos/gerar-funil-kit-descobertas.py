@@ -43,7 +43,7 @@ Total dos bônus: R$ 118.
 
 OUTROS PRODUTOS DA LINHA (só mencione se fizer sentido):
 - Kit Descobertas 1 a 2 Anos (42 págs.): continuação com 60 atividades para o segundo ano, em 4 faixas de 15 atividades: 12 a 15 meses "Primeiros passos pelo mundo"; 15 a 18 meses "Eu consigo sozinho"; 18 a 21 meses "Faz de conta e frases curtinhas"; 21 a 24 meses "Quase dois anos de descobertas". Áreas: motor, motor fino, linguagem, cognitivo, autonomia, socioemocional. Exemplos: "Empurra e anda", "Torre de cinco", "Frases de duas palavras", "Cozinha de faz de conta", "Escova os dentes brincando". Tem planejador semanal. R$ 27,90, oferecido logo depois da compra do kit.
-- Kit Descobertas Essencial: 78 atividades de 0 a 6 meses, sem os bônus, R$ 9,90.
+- Kit Descobertas Essencial (48 págs.): 78 atividades de 0 a 6 meses, nas 3 primeiras faixas do kit (0–2, 2–4 e 4–6 meses), com planejador semanal e sem os 4 bônus. R$ 9,90. Quem compra o Essencial pode depois levar o completo, que continua com as faixas de 6 a 9 e 9 a 12 meses e os bônus.
 
 PAGAMENTO: só Pix, por isso a entrega é na hora. Não tem cartão nem boleto. Não é impresso e não vai pelo correio.
 
