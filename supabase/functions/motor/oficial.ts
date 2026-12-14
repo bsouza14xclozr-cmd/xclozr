@@ -320,7 +320,10 @@ export function lerEntradas(corpo: any): { entradas: EntradaOficial[]; falhas: {
         } else if (tipo === "document") {
           texto = String(m.document?.caption ?? "[arquivo]");
           midiaId = m.document?.id ?? null;
-        } else if (tipo === "audio") texto = "[áudio]";
+        } else if (tipo === "audio") {
+          texto = "[áudio]";
+          midiaId = m.audio?.id ?? null;
+        }
         else if (tipo === "video") texto = String(m.video?.caption ?? "[vídeo]");
         else if (tipo === "sticker") texto = "[figurinha]";
         else if (tipo === "reaction") continue;

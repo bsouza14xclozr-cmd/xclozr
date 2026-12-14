@@ -3,6 +3,7 @@
 // Ações perigosas/especiais de um contato: reiniciar o fluxo, apagar a conversa e excluir o lead.
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { blocoDe } from "@/lib/funil/blocos";
 
 type FunilOpcao = { id: string; nome: string; ativo: boolean };
 
@@ -35,6 +36,50 @@ export async function reiniciarFluxo(contatoId: string, funilId: string | null, 
     .eq("id", contatoId);
   if (e2) throw new Error("Não consegui reiniciar o fluxo.");
   return "Fluxo reiniciado! Ele começa do zero quando o cliente mandar a próxima mensagem.";
+}
+
+type No = { id: string; data: { tipo: string; config?: Record<string, unknown> } };
+type Grafo = { nodes: No[]; edges: { source: string; target: string }[] };
+type BlocoOpcao = { id: string; rotulo: string };
+
+/** Blocos do funil na ordem do fluxo (a partir do Início), com um resumo do que cada um faz. */
+export function blocosEmOrdem(grafo: Grafo | null | undefined): BlocoOpcao[] {
+  if (!grafo?.nodes?.length) return [];
+  const porId = new Map(grafo.nodes.map((n) => [n.id, n]));
+  const ordem: string[] = [];
+  const fila = grafo.nodes.filter((n) => n.data?.tipo === "inicio").map((n) => n.id);
+  const visto = new Set<string>(fila);
+  while (fila.length) {
+    const id = fila.shift()!;
+    ordem.push(id);
+    for (const e of grafo.edges ?? []) if (e.source === id && !visto.has(e.target) && porId.has(e.target)) {
+      visto.add(e.target);
+      fila.push(e.target);
+    }
+  }
+  for (const n of grafo.nodes) if (!visto.has(n.id)) ordem.push(n.id); // blocos soltos vão no fim
+  return ordem
+    .map((id) => porId.get(id)!)
+    .filter((n) => n.data?.tipo !== "inicio")
+    .map((n) => {
+      const def = blocoDe(n.data.tipo);
+      let resumo = "";
+      try {
+        resumo = def.resumo(n.data.config ?? {}) || "";
+      } catch {
+        resumo = "";
+      }
+      resumo = resumo.replace(/\s+/g, " ").trim();
+      return { id: n.id, rotulo: `${def.nome}${resumo ? ` — ${resumo.slice(0, 70)}${resumo.length > 70 ? "…" : ""}` : ""}` };
+    });
+}
+
+/** Roda o funil a partir de um bloco escolhido (mantém as respostas que o cliente já deu). */
+export async function rodarBloco(contatoId: string, funilId: string, blocoId: string): Promise<string> {
+  const { error } = await createClient().functions.invoke("motor/reiniciar", { body: { contato_id: contatoId, funil_id: funilId, bloco_id: blocoId } });
+  if (!error) return "Pronto! O robô rodou esse bloco e segue o funil a partir dele.";
+  const { msg } = await lerErro(error);
+  throw new Error(msg || "Não consegui rodar esse bloco.");
 }
 
 /** Apaga só as mensagens (o lead continua no CRM). */
@@ -97,19 +142,52 @@ export function AcoesContato({
 }) {
   const [funis, setFunis] = useState<FunilOpcao[]>([]);
   const [abrirReinicio, setAbrirReinicio] = useState(false);
+  const [abrirBloco, setAbrirBloco] = useState(false);
+  const [funilBloco, setFunilBloco] = useState<string>(funilAtual ?? "");
+  const [blocos, setBlocos] = useState<BlocoOpcao[]>([]);
+  const [bloco, setBloco] = useState("");
   const [funil, setFunil] = useState<string>(funilAtual ?? "");
   const [agora, setAgora] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
 
   useEffect(() => {
-    if (!abrirReinicio || funis.length) return;
+    // funil em que a conversa está agora (para já abrir com ele escolhido)
+    if (!abrirBloco || funilBloco) return;
+    void createClient()
+      .from("contatos")
+      .select("funil_id")
+      .eq("id", contatoId)
+      .maybeSingle()
+      .then(({ data }) => data?.funil_id && setFunilBloco(String(data.funil_id)));
+  }, [abrirBloco, funilBloco, contatoId]);
+
+  useEffect(() => {
+    if (!abrirBloco || !funilBloco) return;
+    let vivo = true;
+    void createClient()
+      .from("funis")
+      .select("grafo")
+      .eq("id", funilBloco)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!vivo) return;
+        setBlocos(blocosEmOrdem(data?.grafo as Grafo));
+        setBloco("");
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [abrirBloco, funilBloco]);
+
+  useEffect(() => {
+    if (!(abrirReinicio || abrirBloco) || funis.length) return;
     void createClient()
       .from("funis")
       .select("id, nome, ativo")
       .order("criado_em", { ascending: false })
       .then(({ data }) => setFunis((data ?? []) as FunilOpcao[]));
-  }, [abrirReinicio, funis.length]);
+  }, [abrirReinicio, abrirBloco, funis.length]);
 
   async function rodar(fn: () => Promise<string | void>) {
     setMsg(null);
@@ -131,6 +209,9 @@ export function AcoesContato({
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={ocupado} onClick={() => setAbrirReinicio((v) => !v)} className={`${botao} border-limao/50 text-limao hover:bg-limao/10`}>
           ↻ Reiniciar fluxo
+        </button>
+        <button type="button" disabled={ocupado} onClick={() => setAbrirBloco((v) => !v)} className={`${botao} border-azul/50 text-azul hover:bg-azul/10`}>
+          ▶ Rodar parte do funil
         </button>
         <button
           type="button"
@@ -193,6 +274,50 @@ export function AcoesContato({
             className="min-h-10 self-start rounded-[10px] bg-limao px-4 text-sm font-bold text-fundo hover:brightness-110 disabled:opacity-60"
           >
             {ocupado ? "Reiniciando…" : "Reiniciar agora"}
+          </button>
+        </div>
+      )}
+      {abrirBloco && (
+        <div className="flex flex-col gap-2 rounded-xl border border-borda bg-fundo p-3 text-sm">
+          <label htmlFor={`bloco-funil-${contatoId}`} className="text-xs text-suave">
+            Funil
+          </label>
+          <select id={`bloco-funil-${contatoId}`} className="min-h-10 rounded-[10px] border border-borda bg-fundo px-3 text-sm" value={funilBloco} onChange={(e) => setFunilBloco(e.target.value)}>
+            <option value="">Escolha o funil…</option>
+            {funis.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.nome}
+                {f.ativo ? "" : " (pausado)"}
+              </option>
+            ))}
+          </select>
+          <label htmlFor={`bloco-id-${contatoId}`} className="text-xs text-suave">
+            Começar a partir do bloco
+          </label>
+          <select id={`bloco-id-${contatoId}`} disabled={!funilBloco || !blocos.length} className="min-h-10 rounded-[10px] border border-borda bg-fundo px-3 text-sm disabled:opacity-60" value={bloco} onChange={(e) => setBloco(e.target.value)}>
+            <option value="">{funilBloco ? (blocos.length ? "Escolha o bloco…" : "Carregando blocos…") : "Escolha o funil primeiro"}</option>
+            {blocos.map((b, i) => (
+              <option key={b.id} value={b.id}>
+                {i + 1}. {b.rotulo}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-suave">O robô manda esse bloco agora e continua o funil dali. As respostas que o cliente já deu continuam guardadas; Pix pendente e lembretes antigos são cancelados.</p>
+          <button
+            type="button"
+            disabled={ocupado || !funilBloco || !bloco}
+            onClick={() =>
+              void rodar(async () => {
+                const b = blocos.find((x) => x.id === bloco);
+                if (!window.confirm(`Rodar agora para ${nome} a partir de: ${b?.rotulo ?? bloco}?`)) return;
+                const t = await rodarBloco(contatoId, funilBloco, bloco);
+                setAbrirBloco(false);
+                return t;
+              })
+            }
+            className="min-h-10 self-start rounded-[10px] bg-azul px-4 text-sm font-bold text-fundo hover:brightness-110 disabled:opacity-60"
+          >
+            {ocupado ? "Rodando…" : "Rodar a partir daqui"}
           </button>
         </div>
       )}

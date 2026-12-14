@@ -1,3 +1,323 @@
+// supabase/functions/motor/oficial.ts
+var GRAPH = "https://graph.facebook.com/v23.0";
+async function credDoNumero(db2, numeroId) {
+  const { data } = await db2.from("whatsapp_oficial").select("numero_id, dono_id, phone_number_id, waba_id, token, app_secret").eq("numero_id", numeroId).maybeSingle();
+  return data ?? null;
+}
+async function credDoPhoneId(db2, phoneNumberId) {
+  const { data } = await db2.from("whatsapp_oficial").select("numero_id, dono_id, phone_number_id, waba_id, token, app_secret").eq("phone_number_id", phoneNumberId).maybeSingle();
+  return data ?? null;
+}
+async function graph(token2, metodo, rota, corpo) {
+  const r = await fetch(`${GRAPH}${rota}`, {
+    method: metodo,
+    headers: { authorization: `Bearer ${token2}`, ...corpo instanceof FormData || corpo === void 0 ? {} : { "content-type": "application/json" } },
+    body: corpo === void 0 ? void 0 : corpo instanceof FormData ? corpo : JSON.stringify(corpo),
+    signal: AbortSignal.timeout(3e4)
+  });
+  const texto = await r.text();
+  let dados = null;
+  try {
+    dados = JSON.parse(texto);
+  } catch {
+    dados = texto;
+  }
+  return { ok: r.ok, status: r.status, dados };
+}
+function erroMeta(r) {
+  const e = r.dados?.error;
+  const cod = e?.code ? ` (código ${e.code})` : "";
+  if (e?.code === 131047)
+    return new Error(`fora da janela de 24h: a API oficial só deixa mandar mensagem livre até 24h depois da última mensagem do cliente${cod}`);
+  if (e?.code === 190) return new Error(`token da API oficial inválido ou expirado${cod}`);
+  return new Error(`API oficial ${r.status}: ${String(e?.error_user_msg ?? e?.message ?? JSON.stringify(r.dados)).slice(0, 200)}${cod}`);
+}
+async function subirMidia(cred, dataUrl) {
+  const m = /^data:([^;]+);base64,(.*)$/s.exec(dataUrl);
+  const mime = m?.[1] ?? "image/png";
+  const bytes = Uint8Array.from(atob(m?.[2] ?? dataUrl), (ch) => ch.charCodeAt(0));
+  const fd = new FormData();
+  fd.append("messaging_product", "whatsapp");
+  fd.append("type", mime);
+  fd.append("file", new Blob([bytes], { type: mime }), mime.includes("png") ? "pix.png" : "arquivo");
+  const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/media`, fd);
+  if (!r.ok || !r.dados?.id) throw erroMeta(r);
+  return String(r.dados.id);
+}
+async function digitando(db2, cred, contatoId) {
+  const { data } = await db2.from("mensagens").select("wa_id").eq("contato_id", contatoId).eq("autor", "cliente").not("wa_id", "is", null).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+  if (!data?.wa_id) return;
+  await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, {
+    messaging_product: "whatsapp",
+    status: "read",
+    message_id: data.wa_id,
+    typing_indicator: { type: "text" }
+  }).catch(() => null);
+}
+function lerEmv(s) {
+  const out = {};
+  let i = 0;
+  while (i + 4 <= s.length) {
+    const id = s.slice(i, i + 2);
+    const n = Number(s.slice(i + 2, i + 4));
+    if (!/^\d{2}$/.test(id) || !Number.isFinite(n)) break;
+    out[id] = s.slice(i + 4, i + 4 + n);
+    i += 4 + n;
+  }
+  return out;
+}
+function dadosDoPix(codigo) {
+  const c = (codigo ?? "").trim();
+  if (!c.startsWith("000201")) return null;
+  const raiz = lerEmv(c);
+  let chave = "";
+  for (let id = 26; id <= 51; id++) {
+    const sub = raiz[String(id)];
+    if (!sub) continue;
+    const conta = lerEmv(sub);
+    if ((conta["00"] ?? "").toLowerCase() === "br.gov.bcb.pix" && conta["01"]) {
+      chave = conta["01"];
+      break;
+    }
+  }
+  const centavos = Math.round(Number(raiz["54"] ?? "0") * 100);
+  const nome = (raiz["59"] ?? "").trim();
+  if (!chave || !(centavos > 0) || !nome) return null;
+  const d = chave.replace(/\D/g, "");
+  const tipoChave = chave.includes("@") ? "EMAIL" : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chave) ? "EVP" : chave.startsWith("+") ? "PHONE" : d.length === 14 ? "CNPJ" : d.length === 11 ? "CPF" : "EVP";
+  return { chave, tipoChave, nome: nome.slice(0, 60), centavos };
+}
+function limparEmv(s, max) {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 .\-]/g, "").trim().slice(0, max) || "XCLOZR";
+}
+function crc16(s) {
+  let crc = 65535;
+  for (const b of new TextEncoder().encode(s)) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 32768 ? (crc << 1 ^ 4129) & 65535 : crc << 1 & 65535;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+var campo = (id, v) => `${id}${String(v.length).padStart(2, "0")}${v}`;
+function pixCopiaCola(chave, nome, centavos, cidade = "BRASIL") {
+  const k = chave.trim();
+  const dig = k.replace(/\D/g, "");
+  const chaveFmt = k.includes("@") ? k.toLowerCase() : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k) ? k.toLowerCase() : k.startsWith("+") || dig.length >= 12 && dig.startsWith("55") ? `+${dig}` : dig;
+  const corpo = campo("00", "01") + campo("26", campo("00", "br.gov.bcb.pix") + campo("01", chaveFmt)) + campo("52", "0000") + campo("53", "986") + campo("54", (centavos / 100).toFixed(2)) + campo("58", "BR") + campo("59", limparEmv(nome, 25)) + campo("60", limparEmv(cidade, 15)) + campo("62", campo("05", "***")) + "6304";
+  return corpo + crc16(corpo);
+}
+async function referencia(codigo) {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codigo)));
+  return "xc" + [...h.slice(0, 15)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function corpoPedidoPix(para, s, p) {
+  const valor = { value: p.centavos, offset: 100 };
+  return {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: para,
+    type: "interactive",
+    interactive: {
+      type: "order_details",
+      body: { text: [s.titulo, s.texto].filter(Boolean).join("\n").slice(0, 1024) || "Seu Pix" },
+      ...s.rodape ? { footer: { text: s.rodape.slice(0, 60) } } : {},
+      action: {
+        name: "review_and_pay",
+        parameters: {
+          reference_id: await referencia(s.codigo),
+          type: "digital-goods",
+          payment_type: "br",
+          payment_settings: [
+            { type: "pix_dynamic_code", pix_dynamic_code: { code: s.codigo, merchant_name: p.nome, key: p.chave, key_type: p.tipoChave } }
+          ],
+          currency: "BRL",
+          total_amount: valor,
+          order: {
+            status: "pending",
+            items: [{ retailer_id: "produto", name: (s.texto || "Produto").slice(0, 60), amount: valor, quantity: 1 }],
+            subtotal: valor
+          }
+        }
+      }
+    }
+  };
+}
+async function enviarOficial(cred, c, s) {
+  const para = c.telefone.replace(/\D/g, "");
+  const base2 = { messaging_product: "whatsapp", recipient_type: "individual", to: para };
+  if (s.tipo === "botao_copiar") {
+    const p = dadosDoPix(s.codigo);
+    if (p) {
+      const r2 = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, s, p));
+      if (r2.ok) {
+        s.botaoGarantido = true;
+        return String(r2.dados?.messages?.[0]?.id ?? "");
+      }
+      console.error(`[oficial] botão Pix recusado, mandando em texto: ${erroMeta(r2).message}`);
+    }
+  }
+  if (s.tipo === "botao_pix" && s.valorCentavos && s.valorCentavos > 0) {
+    const codigo = pixCopiaCola(s.chave, s.nome, s.valorCentavos);
+    const p = dadosDoPix(codigo);
+    if (p) {
+      const r2 = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, { titulo: s.titulo, texto: s.texto, codigo, rodape: s.rodape }, p));
+      if (r2.ok) {
+        s.botaoGarantido = true;
+        return String(r2.dados?.messages?.[0]?.id ?? "");
+      }
+      console.error(`[oficial] botão Pix (chave) recusado, mandando em texto: ${erroMeta(r2).message}`);
+    }
+  }
+  let corpo;
+  if (s.tipo === "texto") corpo = { ...base2, type: "text", text: { body: s.texto, preview_url: /https?:\/\//.test(s.texto) } };
+  else if (s.tipo === "botao_copiar")
+    corpo = { ...base2, type: "text", text: { body: `${s.titulo ? `*${s.titulo}*
+` : ""}${s.texto}
+
+${s.codigo}` } };
+  else if (s.tipo === "botao_pix") corpo = { ...base2, type: "text", text: { body: `${s.titulo ? `*${s.titulo}*
+` : ""}${s.texto}
+
+Chave Pix (${s.tipoChave}): ${s.chave}
+Nome: ${s.nome}` } };
+  else if (s.tipo === "audio") {
+    const link = /\/funis\/[^?]+\.mp3(\?|$)/i.test(s.url) ? s.url.replace(/\.mp3(\?|$)/i, ".ogg$1") : s.url;
+    const voz = /\.(ogg|opus)(\?|$)/i.test(link);
+    corpo = { ...base2, type: "audio", audio: voz ? { link, voice: true } : { link } };
+  } else {
+    const tipo = s.tipo === "arquivo" ? "document" : s.tipo === "imagem" ? "image" : "video";
+    const midia = /^https?:/.test(s.url) ? { link: s.url } : { id: await subirMidia(cred, s.url) };
+    if ("legenda" in s && s.legenda) midia.caption = s.legenda;
+    if (s.tipo === "arquivo") midia.filename = s.nome;
+    corpo = { ...base2, type: tipo, [tipo]: midia };
+  }
+  const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, corpo);
+  if (!r.ok) throw erroMeta(r);
+  return String(r.dados?.messages?.[0]?.id ?? "");
+}
+async function baixarMidiaOficial(cred, mediaId) {
+  const info = await graph(cred.token, "GET", `/${encodeURIComponent(mediaId)}`);
+  if (!info.ok || !info.dados?.url) throw erroMeta(info);
+  const r = await fetch(info.dados.url, { headers: { authorization: `Bearer ${cred.token}` }, signal: AbortSignal.timeout(3e4) });
+  if (!r.ok) throw new Error(`não baixei a mídia (${r.status})`);
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return { base64: btoa(bin), mime: String(info.dados.mime_type || "image/jpeg").split(";")[0] };
+}
+async function assinaturaValida(appSecret, corpoBruto, cabecalho) {
+  if (!cabecalho?.startsWith("sha256=")) return false;
+  const chave = await crypto.subtle.importKey("raw", new TextEncoder().encode(appSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", chave, new TextEncoder().encode(corpoBruto)));
+  const hex = [...sig].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const recebido = cabecalho.slice(7);
+  if (hex.length !== recebido.length) return false;
+  let dif = 0;
+  for (let i = 0; i < hex.length; i++) dif |= hex.charCodeAt(i) ^ recebido.charCodeAt(i);
+  return dif === 0;
+}
+function lerEntradas(corpo) {
+  const entradas = [];
+  const falhas = [];
+  for (const entry of corpo?.entry ?? []) {
+    for (const ch of entry?.changes ?? []) {
+      if (ch?.field !== "messages") continue;
+      const v = ch.value ?? {};
+      const phoneNumberId = String(v.metadata?.phone_number_id ?? "");
+      const nomes = new Map((v.contacts ?? []).map((k) => [String(k.wa_id), String(k.profile?.name ?? "")]));
+      for (const st of v.statuses ?? []) {
+        if (st.status === "failed") falhas.push({ phoneNumberId, telefone: String(st.recipient_id ?? ""), erro: String(st.errors?.[0]?.title ?? st.errors?.[0]?.message ?? "falha no envio") });
+      }
+      for (const m of v.messages ?? []) {
+        const tipo = String(m.type ?? "");
+        let texto = "";
+        let midiaId = null;
+        if (tipo === "text") texto = String(m.text?.body ?? "");
+        else if (tipo === "interactive") texto = String(m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? "");
+        else if (tipo === "button") texto = String(m.button?.text ?? "");
+        else if (tipo === "image") {
+          texto = String(m.image?.caption ?? "[imagem]");
+          midiaId = m.image?.id ?? null;
+        } else if (tipo === "document") {
+          texto = String(m.document?.caption ?? "[arquivo]");
+          midiaId = m.document?.id ?? null;
+        } else if (tipo === "audio") {
+          texto = "[áudio]";
+          midiaId = m.audio?.id ?? null;
+        } else if (tipo === "video") texto = String(m.video?.caption ?? "[vídeo]");
+        else if (tipo === "sticker") texto = "[figurinha]";
+        else if (tipo === "reaction") continue;
+        else texto = `[${tipo || "mensagem"}]`;
+        const ref = m.referral;
+        const anuncio = ref?.source_id && String(ref.source_type ?? "ad").toLowerCase() === "ad" ? {
+          id: String(ref.source_id),
+          ctwa: ref.ctwa_clid ?? null,
+          origem: { url: ref.source_url ?? null, titulo: ref.headline ?? null, texto: ref.body ?? null, em: (/* @__PURE__ */ new Date()).toISOString() }
+        } : null;
+        entradas.push({
+          phoneNumberId,
+          telefone: String(m.from ?? ""),
+          nome: nomes.get(String(m.from)) || null,
+          texto,
+          waId: String(m.id ?? ""),
+          midiaId,
+          ehComprovante: tipo === "image" || tipo === "document",
+          anuncio
+        });
+      }
+    }
+  }
+  return { entradas, falhas };
+}
+
+// supabase/functions/motor/recebidas.ts
+var PREFIXO_RECEBIDAS = "recebidas:";
+async function baixarEvolution(cfg, instancia, waId) {
+  const r = await fetch(`${(cfg.evolution_url ?? "").replace(/\/+$/, "")}/chat/getBase64FromMediaMessage/${encodeURIComponent(instancia)}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: cfg.evolution_apikey ?? "" },
+    body: JSON.stringify({ message: { key: { id: waId } }, convertToMp4: false }),
+    signal: AbortSignal.timeout(3e4)
+  });
+  if (!r.ok) throw new Error(`Evolution ${r.status}`);
+  const j = await r.json();
+  if (!j?.base64) throw new Error("áudio sem conteúdo");
+  return { base64: String(j.base64), mime: String(j.mimetype || "audio/ogg").split(";")[0] };
+}
+function extensao(mime) {
+  if (/ogg|opus/.test(mime)) return "ogg";
+  if (/mpeg|mp3/.test(mime)) return "mp3";
+  if (/mp4|m4a|aac/.test(mime)) return "m4a";
+  if (/webm/.test(mime)) return "webm";
+  if (/wav/.test(mime)) return "wav";
+  return "ogg";
+}
+async function guardarAudioRecebido(db2, cfg, d) {
+  try {
+    let midia;
+    if (d.midiaOficial) {
+      const cred = await credDoNumero(db2, d.numeroId);
+      if (!cred) throw new Error("número da API oficial sem token");
+      midia = await baixarMidiaOficial(cred, d.midiaOficial);
+    } else {
+      if (!d.waId) throw new Error("mensagem sem id");
+      const { data: num } = await db2.from("numeros").select("instancia").eq("id", d.numeroId).maybeSingle();
+      if (!num?.instancia) throw new Error("número sem instância");
+      midia = await baixarEvolution(cfg, num.instancia, d.waId);
+    }
+    const mime = midia.mime.startsWith("audio/") ? midia.mime : "audio/ogg";
+    const bin = atob(midia.base64.replace(/^data:[^,]+,/, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const caminho = `${d.donoId}/${d.contatoId}/${d.mensagemId}.${extensao(mime)}`;
+    const { error } = await db2.storage.from("recebidas").upload(caminho, bytes, { contentType: mime, upsert: true });
+    if (error) throw new Error(error.message);
+    await db2.from("mensagens").update({ tipo: "audio", midia_url: `${PREFIXO_RECEBIDAS}${caminho}` }).eq("id", d.mensagemId);
+  } catch (e) {
+    console.error(`áudio recebido não foi guardado: ${e.message}`);
+  }
+}
+
 // supabase/functions/motor/index.ts
 import { createClient } from "@supabase/supabase-js";
 
@@ -1384,276 +1704,6 @@ ${s.texto}
       await db2.from("avisos").insert({ dono_id: donoId, contato_id: c.id, texto });
     }
   };
-}
-
-// supabase/functions/motor/oficial.ts
-var GRAPH = "https://graph.facebook.com/v23.0";
-async function credDoNumero(db2, numeroId) {
-  const { data } = await db2.from("whatsapp_oficial").select("numero_id, dono_id, phone_number_id, waba_id, token, app_secret").eq("numero_id", numeroId).maybeSingle();
-  return data ?? null;
-}
-async function credDoPhoneId(db2, phoneNumberId) {
-  const { data } = await db2.from("whatsapp_oficial").select("numero_id, dono_id, phone_number_id, waba_id, token, app_secret").eq("phone_number_id", phoneNumberId).maybeSingle();
-  return data ?? null;
-}
-async function graph(token2, metodo, rota, corpo) {
-  const r = await fetch(`${GRAPH}${rota}`, {
-    method: metodo,
-    headers: { authorization: `Bearer ${token2}`, ...corpo instanceof FormData || corpo === void 0 ? {} : { "content-type": "application/json" } },
-    body: corpo === void 0 ? void 0 : corpo instanceof FormData ? corpo : JSON.stringify(corpo),
-    signal: AbortSignal.timeout(3e4)
-  });
-  const texto = await r.text();
-  let dados = null;
-  try {
-    dados = JSON.parse(texto);
-  } catch {
-    dados = texto;
-  }
-  return { ok: r.ok, status: r.status, dados };
-}
-function erroMeta(r) {
-  const e = r.dados?.error;
-  const cod = e?.code ? ` (código ${e.code})` : "";
-  if (e?.code === 131047)
-    return new Error(`fora da janela de 24h: a API oficial só deixa mandar mensagem livre até 24h depois da última mensagem do cliente${cod}`);
-  if (e?.code === 190) return new Error(`token da API oficial inválido ou expirado${cod}`);
-  return new Error(`API oficial ${r.status}: ${String(e?.error_user_msg ?? e?.message ?? JSON.stringify(r.dados)).slice(0, 200)}${cod}`);
-}
-async function subirMidia(cred, dataUrl) {
-  const m = /^data:([^;]+);base64,(.*)$/s.exec(dataUrl);
-  const mime = m?.[1] ?? "image/png";
-  const bytes = Uint8Array.from(atob(m?.[2] ?? dataUrl), (ch) => ch.charCodeAt(0));
-  const fd = new FormData();
-  fd.append("messaging_product", "whatsapp");
-  fd.append("type", mime);
-  fd.append("file", new Blob([bytes], { type: mime }), mime.includes("png") ? "pix.png" : "arquivo");
-  const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/media`, fd);
-  if (!r.ok || !r.dados?.id) throw erroMeta(r);
-  return String(r.dados.id);
-}
-async function digitando(db2, cred, contatoId) {
-  const { data } = await db2.from("mensagens").select("wa_id").eq("contato_id", contatoId).eq("autor", "cliente").not("wa_id", "is", null).order("criado_em", { ascending: false }).limit(1).maybeSingle();
-  if (!data?.wa_id) return;
-  await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, {
-    messaging_product: "whatsapp",
-    status: "read",
-    message_id: data.wa_id,
-    typing_indicator: { type: "text" }
-  }).catch(() => null);
-}
-function lerEmv(s) {
-  const out = {};
-  let i = 0;
-  while (i + 4 <= s.length) {
-    const id = s.slice(i, i + 2);
-    const n = Number(s.slice(i + 2, i + 4));
-    if (!/^\d{2}$/.test(id) || !Number.isFinite(n)) break;
-    out[id] = s.slice(i + 4, i + 4 + n);
-    i += 4 + n;
-  }
-  return out;
-}
-function dadosDoPix(codigo) {
-  const c = (codigo ?? "").trim();
-  if (!c.startsWith("000201")) return null;
-  const raiz = lerEmv(c);
-  let chave = "";
-  for (let id = 26; id <= 51; id++) {
-    const sub = raiz[String(id)];
-    if (!sub) continue;
-    const conta = lerEmv(sub);
-    if ((conta["00"] ?? "").toLowerCase() === "br.gov.bcb.pix" && conta["01"]) {
-      chave = conta["01"];
-      break;
-    }
-  }
-  const centavos = Math.round(Number(raiz["54"] ?? "0") * 100);
-  const nome = (raiz["59"] ?? "").trim();
-  if (!chave || !(centavos > 0) || !nome) return null;
-  const d = chave.replace(/\D/g, "");
-  const tipoChave = chave.includes("@") ? "EMAIL" : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chave) ? "EVP" : chave.startsWith("+") ? "PHONE" : d.length === 14 ? "CNPJ" : d.length === 11 ? "CPF" : "EVP";
-  return { chave, tipoChave, nome: nome.slice(0, 60), centavos };
-}
-function limparEmv(s, max) {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 .\-]/g, "").trim().slice(0, max) || "XCLOZR";
-}
-function crc16(s) {
-  let crc = 65535;
-  for (const b of new TextEncoder().encode(s)) {
-    crc ^= b << 8;
-    for (let i = 0; i < 8; i++) crc = crc & 32768 ? (crc << 1 ^ 4129) & 65535 : crc << 1 & 65535;
-  }
-  return crc.toString(16).toUpperCase().padStart(4, "0");
-}
-var campo = (id, v) => `${id}${String(v.length).padStart(2, "0")}${v}`;
-function pixCopiaCola(chave, nome, centavos, cidade = "BRASIL") {
-  const k = chave.trim();
-  const dig = k.replace(/\D/g, "");
-  const chaveFmt = k.includes("@") ? k.toLowerCase() : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k) ? k.toLowerCase() : k.startsWith("+") || dig.length >= 12 && dig.startsWith("55") ? `+${dig}` : dig;
-  const corpo = campo("00", "01") + campo("26", campo("00", "br.gov.bcb.pix") + campo("01", chaveFmt)) + campo("52", "0000") + campo("53", "986") + campo("54", (centavos / 100).toFixed(2)) + campo("58", "BR") + campo("59", limparEmv(nome, 25)) + campo("60", limparEmv(cidade, 15)) + campo("62", campo("05", "***")) + "6304";
-  return corpo + crc16(corpo);
-}
-async function referencia(codigo) {
-  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codigo)));
-  return "xc" + [...h.slice(0, 15)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function corpoPedidoPix(para, s, p) {
-  const valor = { value: p.centavos, offset: 100 };
-  return {
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    to: para,
-    type: "interactive",
-    interactive: {
-      type: "order_details",
-      body: { text: [s.titulo, s.texto].filter(Boolean).join("\n").slice(0, 1024) || "Seu Pix" },
-      ...s.rodape ? { footer: { text: s.rodape.slice(0, 60) } } : {},
-      action: {
-        name: "review_and_pay",
-        parameters: {
-          reference_id: await referencia(s.codigo),
-          type: "digital-goods",
-          payment_type: "br",
-          payment_settings: [
-            { type: "pix_dynamic_code", pix_dynamic_code: { code: s.codigo, merchant_name: p.nome, key: p.chave, key_type: p.tipoChave } }
-          ],
-          currency: "BRL",
-          total_amount: valor,
-          order: {
-            status: "pending",
-            items: [{ retailer_id: "produto", name: (s.texto || "Produto").slice(0, 60), amount: valor, quantity: 1 }],
-            subtotal: valor
-          }
-        }
-      }
-    }
-  };
-}
-async function enviarOficial(cred, c, s) {
-  const para = c.telefone.replace(/\D/g, "");
-  const base2 = { messaging_product: "whatsapp", recipient_type: "individual", to: para };
-  if (s.tipo === "botao_copiar") {
-    const p = dadosDoPix(s.codigo);
-    if (p) {
-      const r2 = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, s, p));
-      if (r2.ok) {
-        s.botaoGarantido = true;
-        return String(r2.dados?.messages?.[0]?.id ?? "");
-      }
-      console.error(`[oficial] botão Pix recusado, mandando em texto: ${erroMeta(r2).message}`);
-    }
-  }
-  if (s.tipo === "botao_pix" && s.valorCentavos && s.valorCentavos > 0) {
-    const codigo = pixCopiaCola(s.chave, s.nome, s.valorCentavos);
-    const p = dadosDoPix(codigo);
-    if (p) {
-      const r2 = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, await corpoPedidoPix(para, { titulo: s.titulo, texto: s.texto, codigo, rodape: s.rodape }, p));
-      if (r2.ok) {
-        s.botaoGarantido = true;
-        return String(r2.dados?.messages?.[0]?.id ?? "");
-      }
-      console.error(`[oficial] botão Pix (chave) recusado, mandando em texto: ${erroMeta(r2).message}`);
-    }
-  }
-  let corpo;
-  if (s.tipo === "texto") corpo = { ...base2, type: "text", text: { body: s.texto, preview_url: /https?:\/\//.test(s.texto) } };
-  else if (s.tipo === "botao_copiar")
-    corpo = { ...base2, type: "text", text: { body: `${s.titulo ? `*${s.titulo}*
-` : ""}${s.texto}
-
-${s.codigo}` } };
-  else if (s.tipo === "botao_pix") corpo = { ...base2, type: "text", text: { body: `${s.titulo ? `*${s.titulo}*
-` : ""}${s.texto}
-
-Chave Pix (${s.tipoChave}): ${s.chave}
-Nome: ${s.nome}` } };
-  else if (s.tipo === "audio") {
-    const link = /\/funis\/[^?]+\.mp3(\?|$)/i.test(s.url) ? s.url.replace(/\.mp3(\?|$)/i, ".ogg$1") : s.url;
-    const voz = /\.(ogg|opus)(\?|$)/i.test(link);
-    corpo = { ...base2, type: "audio", audio: voz ? { link, voice: true } : { link } };
-  } else {
-    const tipo = s.tipo === "arquivo" ? "document" : s.tipo === "imagem" ? "image" : "video";
-    const midia = /^https?:/.test(s.url) ? { link: s.url } : { id: await subirMidia(cred, s.url) };
-    if ("legenda" in s && s.legenda) midia.caption = s.legenda;
-    if (s.tipo === "arquivo") midia.filename = s.nome;
-    corpo = { ...base2, type: tipo, [tipo]: midia };
-  }
-  const r = await graph(cred.token, "POST", `/${cred.phone_number_id}/messages`, corpo);
-  if (!r.ok) throw erroMeta(r);
-  return String(r.dados?.messages?.[0]?.id ?? "");
-}
-async function baixarMidiaOficial(cred, mediaId) {
-  const info = await graph(cred.token, "GET", `/${encodeURIComponent(mediaId)}`);
-  if (!info.ok || !info.dados?.url) throw erroMeta(info);
-  const r = await fetch(info.dados.url, { headers: { authorization: `Bearer ${cred.token}` }, signal: AbortSignal.timeout(3e4) });
-  if (!r.ok) throw new Error(`não baixei a mídia (${r.status})`);
-  const bytes = new Uint8Array(await r.arrayBuffer());
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return { base64: btoa(bin), mime: String(info.dados.mime_type || "image/jpeg").split(";")[0] };
-}
-async function assinaturaValida(appSecret, corpoBruto, cabecalho) {
-  if (!cabecalho?.startsWith("sha256=")) return false;
-  const chave = await crypto.subtle.importKey("raw", new TextEncoder().encode(appSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", chave, new TextEncoder().encode(corpoBruto)));
-  const hex = [...sig].map((b) => b.toString(16).padStart(2, "0")).join("");
-  const recebido = cabecalho.slice(7);
-  if (hex.length !== recebido.length) return false;
-  let dif = 0;
-  for (let i = 0; i < hex.length; i++) dif |= hex.charCodeAt(i) ^ recebido.charCodeAt(i);
-  return dif === 0;
-}
-function lerEntradas(corpo) {
-  const entradas = [];
-  const falhas = [];
-  for (const entry of corpo?.entry ?? []) {
-    for (const ch of entry?.changes ?? []) {
-      if (ch?.field !== "messages") continue;
-      const v = ch.value ?? {};
-      const phoneNumberId = String(v.metadata?.phone_number_id ?? "");
-      const nomes = new Map((v.contacts ?? []).map((k) => [String(k.wa_id), String(k.profile?.name ?? "")]));
-      for (const st of v.statuses ?? []) {
-        if (st.status === "failed") falhas.push({ phoneNumberId, telefone: String(st.recipient_id ?? ""), erro: String(st.errors?.[0]?.title ?? st.errors?.[0]?.message ?? "falha no envio") });
-      }
-      for (const m of v.messages ?? []) {
-        const tipo = String(m.type ?? "");
-        let texto = "";
-        let midiaId = null;
-        if (tipo === "text") texto = String(m.text?.body ?? "");
-        else if (tipo === "interactive") texto = String(m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? "");
-        else if (tipo === "button") texto = String(m.button?.text ?? "");
-        else if (tipo === "image") {
-          texto = String(m.image?.caption ?? "[imagem]");
-          midiaId = m.image?.id ?? null;
-        } else if (tipo === "document") {
-          texto = String(m.document?.caption ?? "[arquivo]");
-          midiaId = m.document?.id ?? null;
-        } else if (tipo === "audio") texto = "[áudio]";
-        else if (tipo === "video") texto = String(m.video?.caption ?? "[vídeo]");
-        else if (tipo === "sticker") texto = "[figurinha]";
-        else if (tipo === "reaction") continue;
-        else texto = `[${tipo || "mensagem"}]`;
-        const ref = m.referral;
-        const anuncio = ref?.source_id && String(ref.source_type ?? "ad").toLowerCase() === "ad" ? {
-          id: String(ref.source_id),
-          ctwa: ref.ctwa_clid ?? null,
-          origem: { url: ref.source_url ?? null, titulo: ref.headline ?? null, texto: ref.body ?? null, em: (/* @__PURE__ */ new Date()).toISOString() }
-        } : null;
-        entradas.push({
-          phoneNumberId,
-          telefone: String(m.from ?? ""),
-          nome: nomes.get(String(m.from)) || null,
-          texto,
-          waId: String(m.id ?? ""),
-          midiaId,
-          ehComprovante: tipo === "image" || tipo === "document",
-          anuncio
-        });
-      }
-    }
-  }
-  return { entradas, falhas };
 }
 
 // supabase/functions/motor/envio.ts
@@ -3169,6 +3219,16 @@ async function reiniciarFluxo(req) {
     const reset = { funil_id: funil.id, aguardando: null, bloco_atual: null, finalizado: false, pix_ativo: null, robo_ativo: true };
     Object.assign(contato, reset);
     await ctx.store.atualizarContato(contato, reset);
+    const blocoId = corpo.bloco_id ? String(corpo.bloco_id) : "";
+    if (blocoId) {
+      if (!funil.grafo.nodes.some((n) => n.id === blocoId)) return json({ erro: "Esse bloco não existe mais no funil. Atualize a página." }, 400);
+      try {
+        await executarDesde(ctx, contato, funil, blocoId, "");
+      } catch (e) {
+        return json({ erro: `Não consegui rodar o bloco: ${e.message}` }, 500);
+      }
+      return json({ ok: true, iniciado: true, bloco: blocoId });
+    }
     if (corpo.agora === false) return json({ ok: true, iniciado: false });
     try {
       await iniciar(ctx, contato, funil);
@@ -3397,7 +3457,8 @@ async function evolution(req, cfg) {
     waId: d.key?.id ?? null,
     anuncio: anuncioDaMensagem(d),
     linha,
-    comprovante: Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage) && d.key?.id ? { wa_id: d.key.id } : null
+    comprovante: Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage) && d.key?.id ? { wa_id: d.key.id } : null,
+    audio: d.message?.audioMessage && d.key?.id ? { wa_id: d.key.id } : null
   });
 }
 async function processarEntrada(cfg, e) {
@@ -3427,7 +3488,11 @@ async function processarEntrada(cfg, e) {
     }
   }
   const contato = linhaParaContato(linha);
-  await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto, wa_id: e.waId });
+  const { data: msgCliente } = await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto, wa_id: e.waId }).select("id").single();
+  if (e.audio && msgCliente?.id) {
+    const guardar = guardarAudioRecebido(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.audio.wa_id, midiaOficial: e.audio.midia_oficial ?? null });
+    if (!emSegundoPlano(guardar)) await guardar;
+  }
   if (e.comprovante && chaveEnviada(contato)) {
     await db.from("agendamentos").insert({ dono_id: donoId, contato_id: contato.id, tipo: "comprovante", executar_em: (/* @__PURE__ */ new Date()).toISOString(), dados: { ...e.comprovante, tentativa: 0 } });
     await db.from("contatos").update({ ultima_msg_em: (/* @__PURE__ */ new Date()).toISOString(), numero_id: e.numeroId }).eq("id", contato.id);
@@ -3506,7 +3571,8 @@ async function oficial(req, cfg) {
         waId: en.waId || null,
         anuncio: en.anuncio,
         linha,
-        comprovante: en.ehComprovante && en.midiaId ? { wa_id: en.waId, midia_oficial: en.midiaId } : null
+        comprovante: en.ehComprovante && en.midiaId ? { wa_id: en.waId, midia_oficial: en.midiaId } : null,
+        audio: en.texto === "[áudio]" && en.midiaId ? { wa_id: en.waId || null, midia_oficial: en.midiaId } : null
       });
     }
   }

@@ -5,6 +5,7 @@
 //   POST /motor/evolution   → webhook da Evolution API (?segredo=...)
 //   POST /motor/relogio     → chamado pelo pg_cron a cada poucos segundos (header x-segredo)
 //   GET  /motor/saude       → verificação
+import { guardarAudioRecebido } from "./recebidas.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import * as M from "./motor.ts";
 import { CAMPOS_CONTATO, criarStore, linhaParaContato } from "./store.ts";
@@ -406,6 +407,17 @@ async function reiniciarFluxo(req: Request) {
     const reset: M.PatchContato = { funil_id: funil.id, aguardando: null, bloco_atual: null, finalizado: false, pix_ativo: null, robo_ativo: true };
     Object.assign(contato, reset);
     await ctx.store.atualizarContato(contato, reset);
+    // "Rodar a partir deste bloco": pula direto para uma parte do funil (mantém os dados já respondidos)
+    const blocoId = corpo.bloco_id ? String(corpo.bloco_id) : "";
+    if (blocoId) {
+      if (!funil.grafo.nodes.some((n) => n.id === blocoId)) return json({ erro: "Esse bloco não existe mais no funil. Atualize a página." }, 400);
+      try {
+        await M.executarDesde(ctx, contato, funil, blocoId, "");
+      } catch (e) {
+        return json({ erro: `Não consegui rodar o bloco: ${(e as Error).message}` }, 500);
+      }
+      return json({ ok: true, iniciado: true, bloco: blocoId });
+    }
     if (corpo.agora === false) return json({ ok: true, iniciado: false });
     try {
       await M.iniciar(ctx, contato, funil);
@@ -725,6 +737,7 @@ async function evolution(req: Request, cfg: Record<string, string>) {
     anuncio: anuncioDaMensagem(d),
     linha,
     comprovante: Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage) && d.key?.id ? { wa_id: d.key.id } : null,
+    audio: d.message?.audioMessage && d.key?.id ? { wa_id: d.key.id } : null,
   });
 }
 
@@ -739,6 +752,8 @@ type Entrada = {
   linha: any;
   /** dados para conferir comprovante (Evolution: wa_id · API oficial: midia_oficial) */
   comprovante: Record<string, string> | null;
+  /** áudio do cliente para guardar e tocar no painel */
+  audio?: { wa_id: string | null; midia_oficial?: string | null } | null;
 };
 
 /** Mensagem recebida (Evolution ou API oficial): cria/atualiza o contato e roda o funil. */
@@ -778,7 +793,12 @@ async function processarEntrada(cfg: Record<string, string>, e: Entrada) {
     }
   }
   const contato = linhaParaContato(linha);
-  await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto, wa_id: e.waId });
+  const { data: msgCliente } = await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto, wa_id: e.waId }).select("id").single();
+  // áudio do cliente: guarda em segundo plano para você ouvir na tela de Conversas
+  if (e.audio && msgCliente?.id) {
+    const guardar = guardarAudioRecebido(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.audio.wa_id, midiaOficial: e.audio.midia_oficial ?? null });
+    if (!emSegundoPlano(guardar)) await guardar;
+  }
 
   // comprovante de quem recebeu a chave Pix pelo app: a IA lê e o Asaas confirma (copia e cola segue pelo gateway)
   if (e.comprovante && chaveEnviada(contato)) {
@@ -873,6 +893,7 @@ async function oficial(req: Request, cfg: Record<string, string>) {
         anuncio: en.anuncio,
         linha,
         comprovante: en.ehComprovante && en.midiaId ? { wa_id: en.waId, midia_oficial: en.midiaId } : null,
+        audio: en.texto === "[áudio]" && en.midiaId ? { wa_id: en.waId || null, midia_oficial: en.midiaId } : null,
       });
     }
   }

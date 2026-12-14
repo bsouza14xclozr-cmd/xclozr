@@ -58,6 +58,31 @@ function previa(m?: Mensagem) {
   return quem + txt;
 }
 
+/** Áudio que o cliente mandou: fica num bucket privado, então pede um link temporário para tocar. */
+function AudioRecebido({ caminho }: { caminho: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    void createClient()
+      .storage.from("recebidas")
+      .createSignedUrl(caminho, 3600)
+      .then(({ data, error }) => {
+        if (!vivo) return;
+        if (error || !data?.signedUrl) setFalhou(true);
+        else setUrl(data.signedUrl);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [caminho]);
+  if (falhou) return <span className="text-xs text-suave">🎤 Áudio (não consegui carregar)</span>;
+  if (!url) return <span className="text-xs text-suave">🎤 Carregando áudio…</span>;
+  return <audio src={url} controls preload="metadata" className="max-w-full" />;
+}
+
+const RECEBIDAS = "recebidas:";
+
 function Bolha({ m }: { m: Mensagem }) {
   const minha = m.autor !== "cliente";
   const cor = m.autor === "cliente" ? "bg-elevado" : m.autor === "robo" ? "bg-limao-escuro" : "bg-[#10283a]";
@@ -65,7 +90,9 @@ function Bolha({ m }: { m: Mensagem }) {
     <div className={`flex ${minha ? "justify-end" : "justify-start"}`}>
       <div className={`flex max-w-[78%] flex-col gap-1 rounded-2xl px-3.5 py-2 text-sm ${cor} ${minha ? "rounded-br-md" : "rounded-bl-md"}`}>
         {minha && <span className={`text-[11px] font-semibold ${m.autor === "robo" ? "text-limao" : "text-azul"}`}>{m.autor === "robo" ? "Robô" : "Você"}</span>}
-        {m.midia_url && m.tipo === "imagem" ? (
+        {m.midia_url?.startsWith(RECEBIDAS) ? (
+          <AudioRecebido caminho={m.midia_url.slice(RECEBIDAS.length)} />
+        ) : m.midia_url && m.tipo === "imagem" ? (
           // eslint-disable-next-line @next/next/no-img-element -- mídia enviada pelo funil
           <img src={m.midia_url} alt={m.conteudo ?? "imagem"} className="max-h-60 rounded-lg" />
         ) : m.midia_url && m.tipo === "audio" ? (
@@ -77,7 +104,7 @@ function Bolha({ m }: { m: Mensagem }) {
             {m.tipo === "arquivo" ? "📄 abrir arquivo" : `[${m.tipo}] abrir`}
           </a>
         ) : null}
-        {m.conteudo && <span className="whitespace-pre-wrap break-words leading-relaxed">{m.conteudo}</span>}
+        {m.conteudo && !(m.tipo === "audio" && m.conteudo === "[áudio]") && <span className="whitespace-pre-wrap break-words leading-relaxed">{m.conteudo}</span>}
         <span className="self-end text-[10px] text-suave">{hora(m.criado_em)}</span>
       </div>
     </div>
@@ -160,6 +187,11 @@ export function ConversasCliente() {
           const c = { ...cs[i], ultima_msg_em: m.criado_em };
           return [c, ...cs.slice(0, i), ...cs.slice(i + 1)];
         });
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens" }, (payload) => {
+        // o áudio do cliente chega como "[áudio]" e vira player quando termina de ser guardado
+        const m = payload.new as Mensagem;
+        if (m.contato_id === selRef.current) setMensagens((ms) => ms.map((x) => (x.id === m.id ? { ...x, ...m } : x)));
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "contatos" }, (payload) => {
         const n = payload.new as Contato & { simulacao?: boolean };
