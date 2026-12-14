@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         XClozr – Músicas no Suno (fila automática)
 // @namespace    xclozr-suno
-// @version      0.3.0
+// @version      0.3.1
 // @description  Pega os pedidos de música do XClozr, gera no Suno, baixa o MP3 oficial (1 download por versão entregue) e devolve para o robô entregar no WhatsApp.
 // @match        https://suno.com/create*
 // @run-at       document-start
@@ -148,7 +148,17 @@
       clicar(mais);
       const itemDownload = await esperarAte(() => [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === 'Download'), 5000, 'Menu Download não abriu');
       clicar(itemDownload);
-      const janela = await esperarAte(() => document.querySelector('[role="dialog"]'), 5000, 'Janela de download não abriu');
+      // Dependendo da tela, "Download" abre a janela direto ou um submenu (M4A / MP3 / WAV…) que leva à janela
+      let janela = await esperarAte(() => document.querySelector('[role="dialog"]'), 2000, '').catch(() => null);
+      if (!janela) {
+        itemDownload.dispatchEvent(new MouseEvent('pointerenter', { bubbles: true }));
+        itemDownload.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }));
+        itemDownload.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        const opcaoMp3 = await esperarAte(() => [...document.querySelectorAll('[role="menuitem"], [role="menu"] button, [data-radix-popper-content-wrapper] *')]
+          .find((e) => e.textContent.trim() === 'MP3' && !e.closest('[role="dialog"]')), 5000, 'Opção MP3 do menu não apareceu');
+        clicar(opcaoMp3.closest('[role="menuitem"]') || opcaoMp3);
+        janela = await esperarAte(() => document.querySelector('[role="dialog"]'), 8000, 'Janela de download não abriu');
+      }
       const mp3 = await esperarAte(() => [...janela.querySelectorAll('button')].find((b) => b.textContent.trim() === 'MP3'), 5000, 'Opção MP3 não encontrada');
       if (!mp3.querySelector('svg')) { mp3.click(); await esperar(400); } // clicar de novo desmarca
       const link = new Promise((resolve) => { aguardandoMp3[id] = resolve; });
