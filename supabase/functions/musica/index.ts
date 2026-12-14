@@ -4,13 +4,13 @@
 //   POST /musica?k=SEGREDO&acao=pedido     ← bloco "Integração" do funil, corpo {"telefone":"{telefone}"}
 //        lê as respostas salvas nos campos do contato, a IA escreve a letra e o pedido entra na fila
 //   GET  /musica?k=SEGREDO&acao=proximo    ← script: pega o próximo pedido da fila (marca "gerando")
-//   POST /musica?k=SEGREDO&acao=resultado  ← script: {id, clips:[{audio, capa, duracao, suno_id}]}
+//   POST /musica?k=SEGREDO&acao=resultado  ← script: {id, clips:[{audio | audio_b64, capa, duracao, suno_id}]}
 //        guarda os áudios no Storage e entrega no WhatsApp do cliente
-//   POST /musica?k=SEGREDO&acao=falhou     ← script: {id, erro} (volta para a fila até 3 tentativas)
+//   POST /musica?k=SEGREDO&acao=falhou     ← script: {id, erro} (volta para a fila: no máximo 2 tentativas)
 //   GET  /musica?k=SEGREDO&acao=status     ← resumo da fila
 //
-// Campos que o funil salva (bloco Pergunta / Menu): qtd, m1_para, m1_quem, m1_ocasiao, m1_estilo, m1_historia,
-// m1_voz e os mesmos com m2_ para a 2ª música.
+// Campos que o funil salva (bloco Pergunta / Menu): qtd (1 ou 2), m1_para, m1_quem, m1_ocasiao, m1_estilo, m1_historia, m1_voz.
+// 1 clique no Suno = 2 versões da mesma letra: qtd 1 entrega a versão 1, qtd 2 entrega as 2 versões.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const db: SupabaseClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -127,7 +127,7 @@ async function escreverLetra(donoId: string, dados: Record<string, string>) {
   for (let i = 0; i < 2; i++) {
     try {
       const j = extrairJson(await chamarIA(data as ConfigIA, SISTEMA_LETRA, pedido));
-      const letra = String(j?.letra ?? "").trim();
+      const letra = String(j?.letra ?? "").trim().replace(/["']+$/, "");
       if (letra.length > 80) {
         return {
           titulo: String(j?.titulo ?? `Para ${dados.para || "você"}`).slice(0, 60),
@@ -255,24 +255,21 @@ async function criarPedido(req: Request) {
   const { data: recentes } = await db.from("musica_pedidos").select("id").eq("contato_id", contato.id).gte("criado_em", dezMin);
   if ((recentes ?? []).length) return json({ ok: true, repetido: true });
 
-  const criados: string[] = [];
-  for (let n = 1 as 1 | 2; n <= qtd; n = (n + 1) as 1 | 2) {
-    const dados = dadosDaMusica(campos, n);
-    if (n === 2 && !dados.para && !dados.historia) break;
-    const { data: ped, error } = await db
-      .from("musica_pedidos")
-      .insert({ dono_id: contato.dono_id, contato_id: contato.id, numero_id: contato.numero_id, telefone: contato.telefone, ordem: n, dados, status: "escrevendo" })
-      .select("id")
-      .single();
-    if (error) return json({ ok: false, erro: error.message }, 500);
-    criados.push(ped.id);
-    try {
-      const l = await escreverLetra(contato.dono_id, dados);
-      await db.from("musica_pedidos").update({ ...l, status: "na_fila", atualizado_em: new Date().toISOString() }).eq("id", ped.id);
-    } catch (e) {
-      await db.from("musica_pedidos").update({ status: "erro", erro: `IA: ${(e as Error).message}`, atualizado_em: new Date().toISOString() }).eq("id", ped.id);
-      await avisarDono(contato.dono_id, `⚠️ Música: não consegui escrever a letra do pedido de ${contato.telefone}. ${(e as Error).message}`);
-    }
+  // 1 clique no Suno gera 2 versões: comprou 1 → entrega a versão 1; comprou 2 → entrega as 2 versões
+  const dados = { ...dadosDaMusica(campos, 1), qtd: String(qtd) };
+  const { data: ped, error } = await db
+    .from("musica_pedidos")
+    .insert({ dono_id: contato.dono_id, contato_id: contato.id, numero_id: contato.numero_id, telefone: contato.telefone, ordem: 1, dados, status: "escrevendo" })
+    .select("id")
+    .single();
+  if (error) return json({ ok: false, erro: error.message }, 500);
+  const criados: string[] = [ped.id];
+  try {
+    const l = await escreverLetra(contato.dono_id, dados);
+    await db.from("musica_pedidos").update({ ...l, status: "na_fila", atualizado_em: new Date().toISOString() }).eq("id", ped.id);
+  } catch (e) {
+    await db.from("musica_pedidos").update({ status: "erro", erro: `IA: ${(e as Error).message}`, atualizado_em: new Date().toISOString() }).eq("id", ped.id);
+    await avisarDono(contato.dono_id, `⚠️ Música: não consegui escrever a letra do pedido de ${contato.telefone}. ${(e as Error).message}`);
   }
   return json({ ok: true, pedidos: criados });
 }
@@ -298,7 +295,7 @@ async function proximo() {
       .eq("status", "na_fila")
       .select("id")
       .maybeSingle();
-    if (pego) return json({ pedido: { id: p.id, titulo: p.titulo, estilo: p.estilo, letra: p.letra } });
+    if (pego) return json({ pedido: { id: p.id, titulo: p.titulo, estilo: p.estilo, letra: p.letra, qtd: /2/.test(String(p.dados?.qtd ?? "")) ? 2 : 1 } });
   }
   return json({ pedido: null });
 }
@@ -313,19 +310,31 @@ async function guardar(url: string, caminho: string): Promise<string> {
   return db.storage.from("musicas").getPublicUrl(caminho).data.publicUrl;
 }
 
+/** MP3 convertido no navegador pelo script (o iPhone não abre o .m4a/opus do Suno). */
+async function guardarBase64(b64: string, caminho: string): Promise<string> {
+  const bin = atob(b64.replace(/^data:[^,]*,/, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const { error } = await db.storage.from("musicas").upload(caminho, bytes, { contentType: "audio/mpeg", upsert: true });
+  if (error) throw new Error(`Storage: ${error.message}`);
+  return db.storage.from("musicas").getPublicUrl(caminho).data.publicUrl;
+}
+
 async function resultado(req: Request, cfg: Cfg) {
   const corpo = await req.json().catch(() => ({}));
   const id = String(corpo.id ?? "");
-  const clips = (Array.isArray(corpo.clips) ? corpo.clips : []).filter((c: { audio?: string }) => c?.audio).slice(0, 2);
   const { data: p } = await db.from("musica_pedidos").select("*").eq("id", id).maybeSingle();
   if (!p) return json({ ok: false, erro: "pedido não encontrado" }, 404);
+  const qtd = /2/.test(String(p.dados?.qtd ?? "")) ? 2 : 1;
+  const clips = (Array.isArray(corpo.clips) ? corpo.clips : []).filter((c: { audio?: string; audio_b64?: string }) => c?.audio || c?.audio_b64).slice(0, qtd);
   if (!clips.length) return json({ ok: false, erro: "sem áudios" }, 400);
 
   const audios: { url: string; capa: string | null; duracao: number | null; suno_id: string | null }[] = [];
   for (let i = 0; i < clips.length; i++) {
     const c = clips[i];
-    const ext = /\.mp3(\?|$)/i.test(c.audio) ? "mp3" : "m4a";
-    const url = await guardar(c.audio, `${p.dono_id}/${p.id}-v${i + 1}.${ext}`);
+    const url = c.audio_b64
+      ? await guardarBase64(c.audio_b64, `${p.dono_id}/${p.id}-v${i + 1}.mp3`)
+      : await guardar(c.audio, `${p.dono_id}/${p.id}-v${i + 1}.${/\.mp3(\?|$)/i.test(c.audio) ? "mp3" : "m4a"}`);
     let capa: string | null = null;
     if (c.capa) capa = await guardar(c.capa, `${p.dono_id}/${p.id}-capa${i + 1}.jpeg`).catch(() => null);
     audios.push({ url, capa, duracao: Number(c.duracao) || null, suno_id: c.suno_id ?? null });
@@ -371,12 +380,12 @@ async function falhou(req: Request) {
   const corpo = await req.json().catch(() => ({}));
   const { data: p } = await db.from("musica_pedidos").select("id, dono_id, telefone, tentativas").eq("id", String(corpo.id ?? "")).maybeSingle();
   if (!p) return json({ ok: false }, 404);
-  const desistir = (p.tentativas ?? 0) >= 3;
+  const desistir = (p.tentativas ?? 0) >= 2; // cada tentativa gera de novo no Suno (gasta créditos)
   await db
     .from("musica_pedidos")
     .update({ status: desistir ? "erro" : "na_fila", erro: String(corpo.erro ?? "falhou no Suno").slice(0, 300), atualizado_em: new Date().toISOString() })
     .eq("id", p.id);
-  if (desistir) await avisarDono(p.dono_id, `⚠️ Música do ${p.telefone} falhou 3 vezes no Suno: ${String(corpo.erro ?? "").slice(0, 200)}`);
+  if (desistir) await avisarDono(p.dono_id, `⚠️ Música do ${p.telefone} falhou 2 vezes no Suno: ${String(corpo.erro ?? "").slice(0, 200)}`);
   return json({ ok: true, voltou_para_fila: !desistir });
 }
 

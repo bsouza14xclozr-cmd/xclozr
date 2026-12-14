@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         XClozr – Músicas no Suno (fila automática)
 // @namespace    xclozr-suno
-// @version      0.2.0
-// @description  Pega os pedidos de música do XClozr, gera no Suno e devolve os áudios para o robô entregar no WhatsApp.
+// @version      0.3.0
+// @description  Pega os pedidos de música do XClozr, gera no Suno, baixa o MP3 oficial (1 download por versão entregue) e devolve para o robô entregar no WhatsApp.
 // @match        https://suno.com/create*
 // @run-at       document-start
 // @grant        none
@@ -21,6 +21,26 @@
   /* Captura a resposta do Create (IDs das músicas)                 */
   /* ------------------------------------------------------------- */
   let aguardandoGeracao = null;
+  const aguardandoMp3 = {};      // id da música → resolve(link do MP3)
+  let bloquearArquivo = false;   // enquanto o script baixa, não deixa o Chrome salvar/abrir o arquivo
+
+  // O Suno, depois de preparar o MP3, manda o navegador baixar o arquivo. O script só precisa do link:
+  // bloqueia o "salvar arquivo" no PC durante o download feito pelo script.
+  const ehArquivoSuno = (u) => /suno-data-uploads|amazonaws\.com|^blob:/i.test(String(u || ''));
+  const cliqueOriginal = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (bloquearArquivo && ehArquivoSuno(this.href)) return;
+    return cliqueOriginal.apply(this, arguments);
+  };
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest ? e.target.closest('a') : null;
+    if (bloquearArquivo && a && ehArquivoSuno(a.href)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  const abrirOriginal = window.open;
+  window.open = function (u) {
+    if (bloquearArquivo && ehArquivoSuno(u)) return null;
+    return abrirOriginal.apply(this, arguments);
+  };
   const fetchOriginal = window.fetch;
   window.fetch = async function (...args) {
     const resp = await fetchOriginal.apply(this, args);
@@ -30,6 +50,12 @@
         resp.clone().json().then((j) => {
           const r = aguardandoGeracao; aguardandoGeracao = null;
           r(j && j.clips ? j.clips : null);
+        }).catch(() => {});
+      }
+      const m = url.match(/\/download\/clip\/([0-9a-f-]{36})/);
+      if (m) {
+        resp.clone().json().then((j) => {
+          if (j && j.download_url && aguardandoMp3[m[1]]) { aguardandoMp3[m[1]](j.download_url); delete aguardandoMp3[m[1]]; }
         }).catch(() => {});
       }
     } catch (e) { /* ignora */ }
@@ -100,6 +126,43 @@
     if (clip.audio_url && !clip.audio_url.includes('/forbidden')) return clip.audio_url;
     const m = (clip.media_urls || [])[0];
     return m ? m.url : '';
+  }
+
+  function clicar(el) {
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach((t) => el.dispatchEvent(new MouseEvent(t, { bubbles: true })));
+    el.click();
+  }
+  async function esperarAte(fn, timeout, erro) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < timeout) { const v = fn(); if (v) return v; await esperar(300); }
+    throw new Error(erro);
+  }
+
+  /** Download oficial do Suno em MP3 (Unlock & Download): gasta 1 download do plano por música. */
+  async function baixarMp3Oficial(id, log) {
+    bloquearArquivo = true;
+    try {
+      const linha = await esperarAte(() => { const a = document.querySelector(`a[href="/song/${id}"]`); return a && a.closest('.clip-row'); }, 20000, 'Música não apareceu na lista do Suno');
+      const mais = linha.querySelector('button[aria-label="More options"]');
+      if (!mais) throw new Error('Botão de opções da música não encontrado');
+      clicar(mais);
+      const itemDownload = await esperarAte(() => [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === 'Download'), 5000, 'Menu Download não abriu');
+      clicar(itemDownload);
+      const janela = await esperarAte(() => document.querySelector('[role="dialog"]'), 5000, 'Janela de download não abriu');
+      const mp3 = await esperarAte(() => [...janela.querySelectorAll('button')].find((b) => b.textContent.trim() === 'MP3'), 5000, 'Opção MP3 não encontrada');
+      if (!mp3.querySelector('svg')) { mp3.click(); await esperar(400); } // clicar de novo desmarca
+      const link = new Promise((resolve) => { aguardandoMp3[id] = resolve; });
+      const botao = await esperarAte(() => [...janela.querySelectorAll('button')].find((b) => /^(Unlock & )?Download$/.test(b.textContent.trim()) && !b.disabled), 5000, 'Botão Download desativado (acabaram os downloads do plano?)');
+      log('⬇️ Baixando MP3 oficial (' + botao.textContent.trim() + ')…');
+      botao.click();
+      const url = await Promise.race([link, esperar(90000).then(() => null)]);
+      if (!url) throw new Error('O Suno não liberou o MP3 em 90s (downloads do plano?)');
+      return url;
+    } finally {
+      delete aguardandoMp3[id];
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+      setTimeout(() => { bloquearArquivo = false; }, 4000);
+    }
   }
 
   /* ------------------------------------------------------------- */
@@ -180,8 +243,14 @@
       log(`🎵 Pedido: "${pedido.titulo}"`);
       atualizar('Gerando "' + pedido.titulo + '"…');
       try {
-        const clips = await gerarMusica(pedido, log);
-        log('Enviando para o XClozr entregar no WhatsApp…');
+        const geradas = await gerarMusica(pedido, log);
+        const qtd = pedido.qtd === 2 ? 2 : 1; // comprou 1 → versão 1 · comprou 2 → as 2 versões
+        const clips = [];
+        for (const c of geradas.slice(0, qtd)) {
+          await esperar(1500);
+          clips.push({ ...c, audio: await baixarMp3Oficial(c.suno_id, log) });
+        }
+        log('Enviando ' + clips.length + ' versão(ões) em MP3 para o XClozr entregar no WhatsApp…');
         const r = await api('resultado', { id: pedido.id, clips });
         feitos++;
         log(r.entregue ? '📲 Entregue ao cliente!' : '⚠️ Música salva, mas a entrega falhou: ' + (r.erro || ''));

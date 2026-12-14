@@ -1,6 +1,6 @@
 """Gera o funil da Música Personalizada (R$ 13,90 ou 2 por R$ 20).
 
-Fluxo: boas-vindas → amostra → 1 ou 2 músicas → perguntas (pra quem, quem é/ocasião, ritmo, voz, história)
+Fluxo: boas-vindas → amostra → 1 ou 2 músicas (2 = as 2 versões do mesmo clique no Suno) → perguntas (pra quem, quem é/ocasião, ritmo, voz, história)
 → Pix → Integração (função "musica" cria o pedido e a IA escreve a letra) → aviso "produzindo".
 A entrega do áudio é feita pela função "musica" quando o script do Tampermonkey termina no Suno.
 
@@ -37,7 +37,7 @@ msg("boas_vindas", [
     esp(3), txt("Olha um exemplo que fizemos pra uma mãe que fez 60 anos 👇"),
     esp(2), {"tipo": "audio", "url": AMOSTRA},
 ], 280, 300)
-no("menu_qtd", "menu", {"texto": "💛 *Valores:*\n🎵 1 música: *R$ 13,90*\n🎵🎵 2 músicas: *R$ 20,00* (promoção)\n\nQuantas você quer?",
+no("menu_qtd", "menu", {"texto": "💛 *Valores:*\n🎵 1 música: *R$ 13,90*\n🎵🎵 2 músicas: *R$ 20,00* (2 versões diferentes, com arranjos e vozes diferentes)\n\nQuantas você quer?",
                         "opcoes": ["1 música (R$ 13,90)", "2 músicas (R$ 20,00)"], "esperarMin": 30,
                         "msgInvalida": "Me responde só com *1* ou *2* 😊"}, 620, 300)
 no("menu_qtd_lembrete", "menu", {"texto": "Oi, {nome}! Ainda tá por aí? 😊 Imagina a reação de quem vai ganhar essa música… 🥹\n\nQuer *1* música (R$ 13,90) ou *2* (R$ 20,00)?",
@@ -69,7 +69,7 @@ def perguntas(n, x0, y, entrada_de, saida_para):
 perguntas(1, 1300, 300, ("qtd_1", "seguir"), "cond_qtd")
 liga("qtd_2", "m1_para")
 no("cond_qtd", "condicao", {"logica": "todas", "regras": [{"tipo": "campo", "operador": "igual", "valor": "qtd", "valor2": "2"}]}, 3000, 300)
-perguntas(2, 3700, 0, ("cond_qtd", "sim"), "pix_2")
+liga("cond_qtd", "pix_2", "sim")  # 2 músicas = as 2 versões que o Suno gera no mesmo clique
 
 # ---------- Pix ----------
 pix("pix_1", "R$ 13,90", "1 música personalizada", P1, 3340, 600)
