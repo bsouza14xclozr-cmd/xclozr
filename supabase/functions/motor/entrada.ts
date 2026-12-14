@@ -19,7 +19,9 @@ export function escolherFunil(funis: FunilEntrada[], o: Origem): { id: string; m
     const f = funis.find((x) => x.entrada?.campanhas?.includes(o.campanha!));
     if (f) return { id: f.id, motivo: "campanha" };
   }
-  const texto = (o.texto ?? "").trim();
+  // lead de anúncio: a 1ª mensagem costuma ser o texto pronto do anúncio, que pode ser de outro produto
+  // (modelo de mensagem reaproveitado). Sem regra para o anúncio/campanha, não decide por palavra-chave.
+  const texto = o.anuncio ? "" : (o.texto ?? "").trim();
   if (texto) {
     // o funil com mais palavras encontradas vence (empate: o padrão, depois a ordem da lista)
     let melhor: { f: FunilEntrada; n: number } | null = null;

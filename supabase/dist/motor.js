@@ -2068,7 +2068,7 @@ function escolherFunil(funis, o) {
     const f = funis.find((x) => x.entrada?.campanhas?.includes(o.campanha));
     if (f) return { id: f.id, motivo: "campanha" };
   }
-  const texto = (o.texto ?? "").trim();
+  const texto = o.anuncio ? "" : (o.texto ?? "").trim();
   if (texto) {
     let melhor = null;
     for (const f of funis) {
