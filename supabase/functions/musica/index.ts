@@ -361,7 +361,6 @@ async function entregar(cfg: Cfg, p: { dono_id: string; contato_id: string | nul
     tipo: "texto",
     texto: `🎶 Ficou pronta! A música para *${para}* — "${titulo}".\n\nFizemos ${p.audios.length > 1 ? "*2 versões* pra você escolher a favorita" : "com todo carinho"} 👇`,
   });
-  if (p.audios[0]?.capa) msgs.push({ tipo: "imagem", url: p.audios[0].capa, legenda: `🎵 ${titulo}` });
   p.audios.forEach((a, i) => {
     if (p.audios.length > 1) msgs.push({ tipo: "texto", texto: `▶️ Versão ${i + 1}` });
     msgs.push({ tipo: "audio", url: a.url });
