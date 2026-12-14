@@ -1,16 +1,8 @@
 /// <reference lib="deno.ns" />
-// XClozr — Músicas personalizadas (Suno pelo script do Tampermonkey).
-//
-//   POST /musica?k=SEGREDO&acao=pedido     ← bloco "Integração" do funil, corpo {"telefone":"{telefone}"}
-//        lê as respostas salvas nos campos do contato, a IA escreve a letra e o pedido entra na fila
-//   GET  /musica?k=SEGREDO&acao=proximo    ← script: pega o próximo pedido da fila (marca "gerando")
-//   POST /musica?k=SEGREDO&acao=resultado  ← script: {id, clips:[{audio | audio_b64, capa, duracao, suno_id}]}
-//        guarda os áudios no Storage e entrega no WhatsApp do cliente
-//   POST /musica?k=SEGREDO&acao=falhou     ← script: {id, erro} (volta para a fila: no máximo 2 tentativas)
-//   GET  /musica?k=SEGREDO&acao=status     ← resumo da fila
-//
-// Campos que o funil salva (bloco Pergunta / Menu): qtd (1 ou 2), m1_para, m1_quem, m1_ocasiao, m1_estilo, m1_historia, m1_voz.
-// 1 clique no Suno = 2 versões da mesma letra: qtd 1 entrega a versão 1, qtd 2 entrega as 2 versões.
+// XClozr — Músicas personalizadas.
+//   pedido (funil) · proximo/resultado/falhou (script Tampermonkey) · status · callback/verificar (sunoapi.org)
+// Com motor_config.sunoapi_key preenchida, a música é gerada pela API do sunoapi.org, sem o script.
+// 1 geração = 2 versões: qtd 1 entrega a versão 1, qtd 2 entrega as 2.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const db: SupabaseClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -250,12 +242,10 @@ async function criarPedido(req: Request) {
   const campos = (contato.campos ?? {}) as Record<string, string>;
   const qtd = /2/.test(String(corpo.qtd ?? campos.qtd ?? "")) ? 2 : 1;
 
-  // não duplica se o funil chamar de novo para o mesmo cliente em pouco tempo
   const dezMin = new Date(Date.now() - 10 * 60_000).toISOString();
   const { data: recentes } = await db.from("musica_pedidos").select("id").eq("contato_id", contato.id).gte("criado_em", dezMin);
   if ((recentes ?? []).length) return json({ ok: true, repetido: true });
 
-  // 1 clique no Suno gera 2 versões: comprou 1 → entrega a versão 1; comprou 2 → entrega as 2 versões
   const dados = { ...dadosDaMusica(campos, 1), qtd: String(qtd) };
   const { data: ped, error } = await db
     .from("musica_pedidos")
@@ -267,6 +257,8 @@ async function criarPedido(req: Request) {
   try {
     const l = await escreverLetra(contato.dono_id, dados);
     await db.from("musica_pedidos").update({ ...l, status: "na_fila", atualizado_em: new Date().toISOString() }).eq("id", ped.id);
+    const cfg = await config();
+    if (cfg.sunoapi_key) await enviarParaApi(cfg, { id: ped.id, dono_id: contato.dono_id, telefone: contato.telefone, tentativas: 0, dados, ...l });
   } catch (e) {
     await db.from("musica_pedidos").update({ status: "erro", erro: `IA: ${(e as Error).message}`, atualizado_em: new Date().toISOString() }).eq("id", ped.id);
     await avisarDono(contato.dono_id, `⚠️ Música: não consegui escrever a letra do pedido de ${contato.telefone}. ${(e as Error).message}`);
@@ -274,8 +266,8 @@ async function criarPedido(req: Request) {
   return json({ ok: true, pedidos: criados });
 }
 
-async function proximo() {
-  // pedidos presos em "gerando" há mais de 12 min voltam para a fila
+async function proximo(cfg: Cfg) {
+  if (cfg.sunoapi_key) return json({ pedido: null, modo: "api" });
   const preso = new Date(Date.now() - 12 * 60_000).toISOString();
   await db.from("musica_pedidos").update({ status: "na_fila" }).eq("status", "gerando").lt("pego_em", preso);
 
@@ -303,14 +295,13 @@ async function proximo() {
 async function guardar(url: string, caminho: string): Promise<string> {
   const r = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!r.ok) throw new Error(`não baixei o arquivo (${r.status})`);
-  const tipo = r.headers.get("content-type")?.split(";")[0] || (caminho.endsWith(".mp3") ? "audio/mpeg" : caminho.endsWith(".jpeg") ? "image/jpeg" : "audio/mp4");
+  const tipo = caminho.endsWith(".mp3") ? "audio/mpeg" : caminho.endsWith(".m4a") ? "audio/mp4" : r.headers.get("content-type")?.split(";")[0] || "image/jpeg";
   const bytes = new Uint8Array(await r.arrayBuffer());
   const { error } = await db.storage.from("musicas").upload(caminho, bytes, { contentType: tipo, upsert: true });
   if (error) throw new Error(`Storage: ${error.message}`);
   return db.storage.from("musicas").getPublicUrl(caminho).data.publicUrl;
 }
 
-/** MP3 convertido no navegador pelo script (o iPhone não abre o .m4a/opus do Suno). */
 async function guardarBase64(b64: string, caminho: string): Promise<string> {
   const bin = atob(b64.replace(/^data:[^,]*,/, ""));
   const bytes = new Uint8Array(bin.length);
@@ -322,34 +313,142 @@ async function guardarBase64(b64: string, caminho: string): Promise<string> {
 
 async function resultado(req: Request, cfg: Cfg) {
   const corpo = await req.json().catch(() => ({}));
-  const id = String(corpo.id ?? "");
-  const { data: p } = await db.from("musica_pedidos").select("*").eq("id", id).maybeSingle();
+  const { data: p } = await db.from("musica_pedidos").select("*").eq("id", String(corpo.id ?? "")).maybeSingle();
   if (!p) return json({ ok: false, erro: "pedido não encontrado" }, 404);
+  return json(await resultadoInterno(cfg, p, Array.isArray(corpo.clips) ? corpo.clips : []));
+}
+
+type Clip = { audio?: string; audio_b64?: string; capa?: string | null; duracao?: number | null; suno_id?: string | null };
+
+async function resultadoInterno(cfg: Cfg, p: Record<string, any>, todos: Clip[]) {
   const qtd = /2/.test(String(p.dados?.qtd ?? "")) ? 2 : 1;
-  const clips = (Array.isArray(corpo.clips) ? corpo.clips : []).filter((c: { audio?: string; audio_b64?: string }) => c?.audio || c?.audio_b64).slice(0, qtd);
-  if (!clips.length) return json({ ok: false, erro: "sem áudios" }, 400);
+  const clips = todos.filter((c) => c?.audio || c?.audio_b64).slice(0, qtd);
+  if (!clips.length) return { ok: false, erro: "sem áudios" };
 
   const audios: { url: string; capa: string | null; duracao: number | null; suno_id: string | null }[] = [];
   for (let i = 0; i < clips.length; i++) {
     const c = clips[i];
     const url = c.audio_b64
       ? await guardarBase64(c.audio_b64, `${p.dono_id}/${p.id}-v${i + 1}.mp3`)
-      : await guardar(c.audio, `${p.dono_id}/${p.id}-v${i + 1}.${/\.mp3(\?|$)/i.test(c.audio) ? "mp3" : "m4a"}`);
-    let capa: string | null = null;
-    if (c.capa) capa = await guardar(c.capa, `${p.dono_id}/${p.id}-capa${i + 1}.jpeg`).catch(() => null);
-    audios.push({ url, capa, duracao: Number(c.duracao) || null, suno_id: c.suno_id ?? null });
+      : await guardar(c.audio!, `${p.dono_id}/${p.id}-v${i + 1}.${/\.m4a(\?|$)/i.test(c.audio!) ? "m4a" : "mp3"}`);
+    audios.push({ url, capa: c.capa ?? null, duracao: Number(c.duracao) || null, suno_id: c.suno_id ?? null });
   }
   await db.from("musica_pedidos").update({ audios, status: "pronta", erro: null, atualizado_em: new Date().toISOString() }).eq("id", p.id);
 
   try {
-    await entregar(cfg, { ...p, audios });
+    await entregar(cfg, { ...(p as any), audios });
     await db.from("musica_pedidos").update({ status: "entregue", atualizado_em: new Date().toISOString() }).eq("id", p.id);
-    return json({ ok: true, entregue: true });
+    return { ok: true, entregue: true };
   } catch (e) {
     await db.from("musica_pedidos").update({ erro: `entrega: ${(e as Error).message}`, atualizado_em: new Date().toISOString() }).eq("id", p.id);
     await avisarDono(p.dono_id, `⚠️ Música pronta mas não consegui entregar para ${p.telefone}: ${(e as Error).message}`);
-    return json({ ok: true, entregue: false, erro: (e as Error).message });
+    return { ok: true, entregue: false, erro: (e as Error).message };
   }
+}
+
+const SUNOAPI = "https://api.sunoapi.org/api/v1";
+
+async function enviarParaApi(cfg: Cfg, p: { id: string; dono_id: string; telefone: string; tentativas: number; dados: Record<string, string>; titulo: string; estilo: string; letra: string }) {
+  const voz = String(p.dados?.voz ?? "").toLowerCase();
+  const corpo: Record<string, unknown> = {
+    customMode: true,
+    instrumental: false,
+    model: cfg.sunoapi_modelo || "V6",
+    title: (p.titulo || "").slice(0, 80),
+    style: (p.estilo || "").slice(0, 1000),
+    prompt: p.letra,
+    lyrics: p.letra,
+    callBackUrl: `${Deno.env.get("SUPABASE_URL")}/functions/v1/musica?acao=callback&k=${encodeURIComponent(cfg.segredo_musica)}`,
+  };
+  if (/femin|mulher/.test(voz)) corpo.vocalGender = "f";
+  else if (/mascul|homem/.test(voz)) corpo.vocalGender = "m";
+  const r = await fetch(`${SUNOAPI}/generate`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${cfg.sunoapi_key}`, "content-type": "application/json" },
+    body: JSON.stringify(corpo),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const j = await r.json().catch(() => ({}));
+  const taskId = j?.data?.taskId ?? j?.data?.task_id;
+  if (!r.ok || j?.code !== 200 || !taskId) {
+    const erro = `sunoapi: ${j?.msg ?? r.status}`;
+    await db.from("musica_pedidos").update({ status: "erro", erro, atualizado_em: new Date().toISOString() }).eq("id", p.id);
+    await avisarDono(p.dono_id, `⚠️ Música do ${p.telefone}: o sunoapi.org recusou a geração (${erro}).`);
+    return;
+  }
+  await db
+    .from("musica_pedidos")
+    .update({ status: "gerando", task_id: String(taskId), pego_em: new Date().toISOString(), tentativas: (p.tentativas ?? 0) + 1, erro: null, atualizado_em: new Date().toISOString() })
+    .eq("id", p.id);
+}
+
+const FALHAS = ["CREATE_TASK_FAILED", "GENERATE_AUDIO_FAILED", "CALLBACK_EXCEPTION", "SENSITIVE_WORD_ERROR"];
+
+async function processarTask(cfg: Cfg, p: Record<string, any>) {
+  const r = await fetch(`${SUNOAPI}/generate/record-info?taskId=${encodeURIComponent(p.task_id)}`, {
+    headers: { authorization: `Bearer ${cfg.sunoapi_key}` },
+    signal: AbortSignal.timeout(20_000),
+  });
+  const j = await r.json().catch(() => ({}));
+  const d = j?.data ?? {};
+  const status = String(d.status ?? "");
+  const faixas: any[] = d.response?.sunoData ?? d.response?.data ?? [];
+  const qtd = /2/.test(String(p.dados?.qtd ?? "")) ? 2 : 1;
+  const prontas = faixas
+    .map((t) => ({ audio: t.audio_url || t.audioUrl || t.source_audio_url || t.sourceAudioUrl || "", capa: t.image_url || t.imageUrl || null, duracao: t.duration ?? null, suno_id: t.id ?? null }))
+    .filter((t) => t.audio);
+
+  if (FALHAS.includes(status)) {
+    const erro = `sunoapi: ${status}${d.errorMessage ? ` — ${d.errorMessage}` : ""}`;
+    if ((p.tentativas ?? 0) < 2 && status !== "SENSITIVE_WORD_ERROR") {
+      await enviarParaApi(cfg, p as any);
+    } else {
+      await db.from("musica_pedidos").update({ status: "erro", erro, atualizado_em: new Date().toISOString() }).eq("id", p.id);
+      await avisarDono(p.dono_id, `⚠️ Música do ${p.telefone} falhou no sunoapi.org: ${erro}`);
+    }
+    return { status, erro };
+  }
+  if (status === "SUCCESS" || prontas.length >= qtd) {
+    const { data: trava } = await db.from("musica_pedidos").update({ status: "pronta", atualizado_em: new Date().toISOString() }).eq("id", p.id).eq("status", "gerando").select("id").maybeSingle();
+    if (!trava) return { status, ja_processado: true };
+    try {
+      return { status, ...(await resultadoInterno(cfg, p, prontas)) };
+    } catch (e) {
+      await db.from("musica_pedidos").update({ status: "erro", erro: `guardar áudio: ${(e as Error).message}`, atualizado_em: new Date().toISOString() }).eq("id", p.id);
+      await avisarDono(p.dono_id, `⚠️ Música do ${p.telefone} ficou pronta no sunoapi.org mas não consegui salvar o áudio: ${(e as Error).message}`);
+      return { status, erro: (e as Error).message };
+    }
+  }
+  return { status, aguardando: true };
+}
+
+async function callback(req: Request, cfg: Cfg) {
+  const corpo = await req.json().catch(() => ({}));
+  const taskId = corpo?.data?.task_id ?? corpo?.data?.taskId ?? corpo?.taskId ?? corpo?.task_id;
+  if (!taskId) return json({ ok: true });
+  const { data: p } = await db.from("musica_pedidos").select("*").eq("task_id", String(taskId)).eq("status", "gerando").maybeSingle();
+  if (!p) return json({ ok: true });
+  return json({ ok: true, ...(await processarTask(cfg, p)) });
+}
+
+async function verificar(cfg: Cfg) {
+  if (!cfg.sunoapi_key) return json({ ok: true, sem_chave: true });
+  const { data: fila } = await db.from("musica_pedidos").select("*").eq("status", "na_fila").is("task_id", null).limit(5);
+  for (const p of fila ?? []) await enviarParaApi(cfg, p as any);
+  const meioMin = new Date(Date.now() - 30_000).toISOString();
+  const { data: gerando } = await db.from("musica_pedidos").select("*").eq("status", "gerando").not("task_id", "is", null).lt("pego_em", meioMin).limit(10);
+  const res = [];
+  for (const p of gerando ?? []) {
+    try {
+      res.push({ id: p.id, ...(await processarTask(cfg, p)) });
+    } catch (e) {
+      res.push({ id: p.id, erro: (e as Error).message });
+    }
+    if (Date.parse(p.pego_em) < Date.now() - 15 * 60_000) {
+      await db.from("musica_pedidos").update({ status: "erro", erro: "sunoapi: demorou mais de 15 min" }).eq("id", p.id).eq("status", "gerando");
+    }
+  }
+  return json({ ok: true, enviados: (fila ?? []).length, verificados: res });
 }
 
 async function entregar(cfg: Cfg, p: { dono_id: string; contato_id: string | null; numero_id: string | null; telefone: string; titulo: string | null; dados: Record<string, string>; ordem: number; audios: { url: string; capa: string | null }[] }) {
@@ -379,7 +478,7 @@ async function falhou(req: Request) {
   const corpo = await req.json().catch(() => ({}));
   const { data: p } = await db.from("musica_pedidos").select("id, dono_id, telefone, tentativas").eq("id", String(corpo.id ?? "")).maybeSingle();
   if (!p) return json({ ok: false }, 404);
-  const desistir = (p.tentativas ?? 0) >= 2; // cada tentativa gera de novo no Suno (gasta créditos)
+  const desistir = (p.tentativas ?? 0) >= 2;
   await db
     .from("musica_pedidos")
     .update({ status: desistir ? "erro" : "na_fila", erro: String(corpo.erro ?? "falhou no Suno").slice(0, 300), atualizado_em: new Date().toISOString() })
@@ -410,13 +509,17 @@ Deno.serve(async (req) => {
       case "pedido":
         return await criarPedido(req);
       case "proximo":
-        return await proximo();
+        return await proximo(cfg);
       case "resultado":
         return await resultado(req, cfg);
       case "falhou":
         return await falhou(req);
       case "status":
         return await status();
+      case "callback":
+        return await callback(req, cfg);
+      case "verificar":
+        return await verificar(cfg);
       default:
         return json({ ok: false, erro: "ação desconhecida" }, 400);
     }
