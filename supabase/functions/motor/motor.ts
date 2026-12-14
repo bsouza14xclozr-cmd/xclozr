@@ -890,7 +890,7 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
           const chave = String(cfg.salvarEm);
           // se o cliente já tinha adiantado parte deste campo (ex.: a história), junta as duas partes
           const antes = c.campos[`__adiantado_${chave}`] ? String(c.campos[chave] ?? "").trim() : "";
-          const valor = antes && !antes.includes(t) ? `${antes}\n${t}` : antes || t;
+          const valor = juntarTexto(antes, t);
           const campos: Record<string, string> = { ...c.campos, [chave]: valor };
           delete campos[`__adiantado_${chave}`];
           const extra: PatchContato = { campos };
@@ -915,7 +915,7 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
         await guardarAdiantado(ctx, c, String(cfg.adiantarPara), texto.trim());
         if (op.atrasada) return;
         const lista = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
-        await enviarTexto(ctx, c, `Anotei isso pra usar na música 📝\nAgora me diz só: ${preencher(String(cfg.texto ?? ""), c)}\n\n${lista}`);
+        await enviarTexto(ctx, c, `Anotei isso pra usar na música 📝\n\n${preencher(String(cfg.texto ?? ""), c)}\n\n${lista}`);
         return;
       }
       if (i >= 0) return seguir(`opcao_${i}`);
@@ -1188,8 +1188,25 @@ async function combinarDepois(ctx: Ctx, c: Contato, funil: Funil, texto: string,
 /** Guarda um texto que o cliente mandou antes da hora (ex.: a história) no campo certo, sem repetir o mesmo texto. */
 async function guardarAdiantado(ctx: Ctx, c: Contato, campo: string, texto: string) {
   const atual = String(c.campos[campo] ?? "").trim();
-  if (atual.includes(texto)) return;
-  await patch(ctx, c, { campos: { ...c.campos, [campo]: atual ? `${atual}\n${texto}` : texto, [`__adiantado_${campo}`]: "1" } });
+  const novo = juntarTexto(atual, texto);
+  if (novo === atual) return;
+  await patch(ctx, c, { campos: { ...c.campos, [campo]: novo, [`__adiantado_${campo}`]: "1" } });
+}
+
+/** Junta partes de um texto (ex.: a história): ignora repetição e, se o cliente reenviou a mesma parte editada, fica com a versão nova. */
+export function juntarTexto(antes: string, novo: string) {
+  const a = antes.trim();
+  const n = novo.trim();
+  if (!a) return n;
+  if (!n || a.includes(n)) return a;
+  const chave = (x: string) => normalizar(x).replace(/\s+/g, " ").slice(0, 40);
+  const partes = a.split(/\n{2,}/);
+  const i = partes.findIndex((p) => chave(p) === chave(n) || chave(n).startsWith(chave(p).slice(0, 25)));
+  if (i >= 0) {
+    partes[i] = n.length >= partes[i].length ? n : partes[i];
+    return partes.join("\n\n");
+  }
+  return `${a}\n\n${n}`;
 }
 
 /** Pergunta ou objeção curta no meio do atendimento (antes do Pix). Texto longo (história, detalhes) não conta. */

@@ -965,8 +965,7 @@ ${preencher(String(cfg.texto ?? ""), c)}`);
         if (cfg.salvarEm) {
           const chave = String(cfg.salvarEm);
           const antes = c.campos[`__adiantado_${chave}`] ? String(c.campos[chave] ?? "").trim() : "";
-          const valor = antes && !antes.includes(t) ? `${antes}
-${t}` : antes || t;
+          const valor = juntarTexto(antes, t);
           const campos = { ...c.campos, [chave]: valor };
           delete campos[`__adiantado_${chave}`];
           const extra = { campos };
@@ -990,7 +989,8 @@ ${t}` : antes || t;
         if (op.atrasada) return;
         const lista2 = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
         await enviarTexto(ctx, c, `Anotei isso pra usar na música 📝
-Agora me diz só: ${preencher(String(cfg.texto ?? ""), c)}
+
+${preencher(String(cfg.texto ?? ""), c)}
 
 ${lista2}`);
         return;
@@ -1217,9 +1217,25 @@ async function combinarDepois(ctx, c, funil, texto, cfg) {
 }
 async function guardarAdiantado(ctx, c, campo2, texto) {
   const atual = String(c.campos[campo2] ?? "").trim();
-  if (atual.includes(texto)) return;
-  await patch(ctx, c, { campos: { ...c.campos, [campo2]: atual ? `${atual}
-${texto}` : texto, [`__adiantado_${campo2}`]: "1" } });
+  const novo = juntarTexto(atual, texto);
+  if (novo === atual) return;
+  await patch(ctx, c, { campos: { ...c.campos, [campo2]: novo, [`__adiantado_${campo2}`]: "1" } });
+}
+function juntarTexto(antes, novo) {
+  const a = antes.trim();
+  const n = novo.trim();
+  if (!a) return n;
+  if (!n || a.includes(n)) return a;
+  const chave = (x) => normalizar(x).replace(/\s+/g, " ").slice(0, 40);
+  const partes = a.split(/\n{2,}/);
+  const i = partes.findIndex((p) => chave(p) === chave(n) || chave(n).startsWith(chave(p).slice(0, 25)));
+  if (i >= 0) {
+    partes[i] = n.length >= partes[i].length ? n : partes[i];
+    return partes.join("\n\n");
+  }
+  return `${a}
+
+${n}`;
 }
 function ehDuvidaNoMeio(texto) {
   const t = normalizar(texto);
