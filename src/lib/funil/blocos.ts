@@ -282,6 +282,8 @@ export const BLOCOS: Record<TipoBloco, BlocoDef> = {
       { tipo: "numero", chave: "esperarMin", rotulo: "Esperar resposta por", min: 1, sufixo: "minutos" },
       { tipo: "textarea", chave: "msgInvalida", rotulo: "Mensagem se a resposta for inválida", placeholder: "Não entendi, pode repetir?" },
       { tipo: "numero", chave: "tentativas", rotulo: "Tentativas antes de desistir", min: 1 },
+      { tipo: "numero", chave: "maxPalavras", rotulo: "Resposta curta: máximo de palavras (0 = sem limite)", min: 0, dica: "Texto maior que isso não vale como resposta (ex.: o cliente colou a história na pergunta do nome)." },
+      { tipo: "texto", chave: "adiantarPara", rotulo: "Texto longo adiantado vai para o campo", placeholder: "m1_historia", dica: "O robô guarda o texto nesse campo, avisa que anotou e repete a pergunta." },
     ],
     padrao: () => ({ texto: "", tipoResposta: "texto", salvarEm: "", esperarMin: 60, msgInvalida: "", tentativas: 2 }),
     saidas: () => [
@@ -303,6 +305,8 @@ export const BLOCOS: Record<TipoBloco, BlocoDef> = {
       { tipo: "textarea", chave: "texto", rotulo: "Mensagem", placeholder: "Escolha uma opção:", variaveis: true },
       { tipo: "lista", chave: "opcoes", rotulo: "Opções", placeholder: "Nova opção" },
       { tipo: "textarea", chave: "msgInvalida", rotulo: "Mensagem se escolher errado", placeholder: "Responda só com o número da opção 🙂" },
+      { tipo: "numero", chave: "maxPalavras", rotulo: "Resposta curta: máximo de palavras (0 = sem limite)", min: 0, dica: "Texto maior que isso não vale como resposta (ex.: o cliente colou a história na pergunta do nome)." },
+      { tipo: "texto", chave: "adiantarPara", rotulo: "Texto longo adiantado vai para o campo", placeholder: "m1_historia", dica: "O robô guarda o texto nesse campo, avisa que anotou e repete a pergunta." },
       { tipo: "numero", chave: "esperarMin", rotulo: "Esperar resposta por", min: 1, sufixo: "minutos" },
     ],
     padrao: () => ({ texto: "", opcoes: ["Quero comprar", "Tenho uma dúvida"], msgInvalida: "", esperarMin: 60 }),

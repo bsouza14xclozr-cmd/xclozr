@@ -858,6 +858,22 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
           await enviarTexto(ctx, c, t === "[áudio]" ? "Ops, por aqui eu não consigo ouvir áudio 😅 Pode me escrever? Nem que seja curtinho 🙏" : "Pode me responder escrevendo, por favor? 🙏");
         return;
       }
+      const palavrasT = t.split(/\s+/).filter(Boolean).length;
+      const longo = tipo === "texto" && Number(cfg.maxPalavras) > 0 && palavrasT > Number(cfg.maxPalavras);
+      // chegou enquanto o robô ainda mandava a pergunta: foi escrita ANTES de ver a pergunta, então não é a resposta dela
+      // (ex.: cliente repetiu "1" do menu e o "1" virava o nome). Texto longo vai pro campo da história, se configurado.
+      if (op.atrasada) {
+        if (longo && cfg.adiantarPara) await guardarAdiantado(ctx, c, String(cfg.adiantarPara), t);
+        return;
+      }
+      // texto longo numa pergunta curta (nome, ritmo, voz): é a história adiantada, não a resposta
+      if (longo) {
+        if (cfg.adiantarPara) {
+          await guardarAdiantado(ctx, c, String(cfg.adiantarPara), t);
+          await enviarTexto(ctx, c, `Anotei isso pra usar na música 📝\nAgora me diz só: ${preencher(String(cfg.texto ?? ""), c)}`);
+        } else await enviarTexto(ctx, c, `Me responde só isso, bem curtinho 🙏\n${preencher(String(cfg.texto ?? ""), c)}`);
+        return;
+      }
       // "ok", "👍", "amém" numa pergunta de texto não é resposta: repete a pergunta uma vez
       if (tipo === "texto" && !op.atrasada && ehReacao(t) && !ag.reacoes) {
         await enviarTexto(ctx, c, preencher(String(cfg.texto ?? ""), c));
@@ -872,7 +888,12 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
       if (valido) {
         if (cfg.salvarEm) {
           const chave = String(cfg.salvarEm);
-          const extra: PatchContato = { campos: { ...c.campos, [chave]: t } };
+          // se o cliente já tinha adiantado parte deste campo (ex.: a história), junta as duas partes
+          const antes = c.campos[`__adiantado_${chave}`] ? String(c.campos[chave] ?? "").trim() : "";
+          const valor = antes && !antes.includes(t) ? `${antes}\n${t}` : antes || t;
+          const campos: Record<string, string> = { ...c.campos, [chave]: valor };
+          delete campos[`__adiantado_${chave}`];
+          const extra: PatchContato = { campos };
           if (chave === "nome") extra.nome = t;
           await patch(ctx, c, extra);
         }
@@ -888,6 +909,15 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
       let i = num ? Number(num[0]) - 1 : -1;
       if (!(i >= 0 && i < opcoes.length)) i = opcoes.findIndex((o) => normalizar(texto).includes(normalizar(o)) && normalizar(o).length > 0);
       if (i < 0) i = opcaoPorPalavra(texto, opcoes);
+      const longoMenu = Number(cfg.maxPalavras) > 0 && texto.trim().split(/\s+/).filter(Boolean).length > Number(cfg.maxPalavras);
+      // texto longo no menu (ex.: a história escrita antes da hora): guarda pra depois e não confunde com a escolha
+      if (longoMenu && cfg.adiantarPara) {
+        await guardarAdiantado(ctx, c, String(cfg.adiantarPara), texto.trim());
+        if (op.atrasada) return;
+        const lista = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
+        await enviarTexto(ctx, c, `Anotei isso pra usar na música 📝\nAgora me diz só: ${preencher(String(cfg.texto ?? ""), c)}\n\n${lista}`);
+        return;
+      }
       if (i >= 0) return seguir(`opcao_${i}`);
       if (op.atrasada) return; // falou enquanto o robô ainda mandava a pergunta
       if (ehDuvidaNoMeio(texto) && Number(c.campos.__duvidas ?? 0) < 5) {
@@ -1153,6 +1183,13 @@ async function combinarDepois(ctx: Ctx, c: Contato, funil: Funil, texto: string,
   await enviarTexto(ctx, c, preencher(msg.replace("{, nome}", c.nome ? `, ${c.nome.split(" ")[0]}` : ""), c));
   await ctx.store.agendar(c, "lembrete_amanha", quando, { funil_id: funil.id, msg: cfg.msgLembreteAmanha ?? null });
   return true;
+}
+
+/** Guarda um texto que o cliente mandou antes da hora (ex.: a história) no campo certo, sem repetir o mesmo texto. */
+async function guardarAdiantado(ctx: Ctx, c: Contato, campo: string, texto: string) {
+  const atual = String(c.campos[campo] ?? "").trim();
+  if (atual.includes(texto)) return;
+  await patch(ctx, c, { campos: { ...c.campos, [campo]: atual ? `${atual}\n${texto}` : texto, [`__adiantado_${campo}`]: "1" } });
 }
 
 /** Pergunta ou objeção curta no meio do atendimento (antes do Pix). Texto longo (história, detalhes) não conta. */

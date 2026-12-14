@@ -937,6 +937,21 @@ async function receberMensagem(ctx, c, funilPadrao, texto, op = {}) {
           await enviarTexto(ctx, c, t === "[áudio]" ? "Ops, por aqui eu não consigo ouvir áudio 😅 Pode me escrever? Nem que seja curtinho 🙏" : "Pode me responder escrevendo, por favor? 🙏");
         return;
       }
+      const palavrasT = t.split(/\s+/).filter(Boolean).length;
+      const longo = tipo === "texto" && Number(cfg.maxPalavras) > 0 && palavrasT > Number(cfg.maxPalavras);
+      if (op.atrasada) {
+        if (longo && cfg.adiantarPara) await guardarAdiantado(ctx, c, String(cfg.adiantarPara), t);
+        return;
+      }
+      if (longo) {
+        if (cfg.adiantarPara) {
+          await guardarAdiantado(ctx, c, String(cfg.adiantarPara), t);
+          await enviarTexto(ctx, c, `Anotei isso pra usar na música 📝
+Agora me diz só: ${preencher(String(cfg.texto ?? ""), c)}`);
+        } else await enviarTexto(ctx, c, `Me responde só isso, bem curtinho 🙏
+${preencher(String(cfg.texto ?? ""), c)}`);
+        return;
+      }
       if (tipo === "texto" && !op.atrasada && ehReacao(t) && !ag.reacoes) {
         await enviarTexto(ctx, c, preencher(String(cfg.texto ?? ""), c));
         await patch(ctx, c, { aguardando: { ...ag, reacoes: 1 } });
@@ -949,7 +964,12 @@ async function receberMensagem(ctx, c, funilPadrao, texto, op = {}) {
       if (valido) {
         if (cfg.salvarEm) {
           const chave = String(cfg.salvarEm);
-          const extra = { campos: { ...c.campos, [chave]: t } };
+          const antes = c.campos[`__adiantado_${chave}`] ? String(c.campos[chave] ?? "").trim() : "";
+          const valor = antes && !antes.includes(t) ? `${antes}
+${t}` : antes || t;
+          const campos = { ...c.campos, [chave]: valor };
+          delete campos[`__adiantado_${chave}`];
+          const extra = { campos };
           if (chave === "nome") extra.nome = t;
           await patch(ctx, c, extra);
         }
@@ -964,6 +984,17 @@ async function receberMensagem(ctx, c, funilPadrao, texto, op = {}) {
       let i = num ? Number(num[0]) - 1 : -1;
       if (!(i >= 0 && i < opcoes.length)) i = opcoes.findIndex((o) => normalizar(texto).includes(normalizar(o)) && normalizar(o).length > 0);
       if (i < 0) i = opcaoPorPalavra(texto, opcoes);
+      const longoMenu = Number(cfg.maxPalavras) > 0 && texto.trim().split(/\s+/).filter(Boolean).length > Number(cfg.maxPalavras);
+      if (longoMenu && cfg.adiantarPara) {
+        await guardarAdiantado(ctx, c, String(cfg.adiantarPara), texto.trim());
+        if (op.atrasada) return;
+        const lista2 = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
+        await enviarTexto(ctx, c, `Anotei isso pra usar na música 📝
+Agora me diz só: ${preencher(String(cfg.texto ?? ""), c)}
+
+${lista2}`);
+        return;
+      }
       if (i >= 0) return seguir(`opcao_${i}`);
       if (op.atrasada) return;
       if (ehDuvidaNoMeio(texto) && Number(c.campos.__duvidas ?? 0) < 5) {
@@ -1183,6 +1214,12 @@ async function combinarDepois(ctx, c, funil, texto, cfg) {
   await enviarTexto(ctx, c, preencher(msg.replace("{, nome}", c.nome ? `, ${c.nome.split(" ")[0]}` : ""), c));
   await ctx.store.agendar(c, "lembrete_amanha", quando, { funil_id: funil.id, msg: cfg.msgLembreteAmanha ?? null });
   return true;
+}
+async function guardarAdiantado(ctx, c, campo2, texto) {
+  const atual = String(c.campos[campo2] ?? "").trim();
+  if (atual.includes(texto)) return;
+  await patch(ctx, c, { campos: { ...c.campos, [campo2]: atual ? `${atual}
+${texto}` : texto, [`__adiantado_${campo2}`]: "1" } });
 }
 function ehDuvidaNoMeio(texto) {
   const t = normalizar(texto);
