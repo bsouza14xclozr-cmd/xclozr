@@ -852,6 +852,23 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
         (tipo === "numero" && /\d/.test(t)) ||
         (tipo === "email" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) ||
         (tipo === "texto" && t.length > 0);
+      // áudio/figurinha/imagem numa pergunta de texto: o robô não ouve áudio, pede por escrito (não salva "[áudio]" como resposta)
+      if (tipo === "texto" && /^\[(áudio|imagem|figurinha|arquivo)\]$/.test(t)) {
+        if (!op.atrasada)
+          await enviarTexto(ctx, c, t === "[áudio]" ? "Ops, por aqui eu não consigo ouvir áudio 😅 Pode me escrever? Nem que seja curtinho 🙏" : "Pode me responder escrevendo, por favor? 🙏");
+        return;
+      }
+      // "ok", "👍", "amém" numa pergunta de texto não é resposta: repete a pergunta uma vez
+      if (tipo === "texto" && !op.atrasada && ehReacao(t) && !ag.reacoes) {
+        await enviarTexto(ctx, c, preencher(String(cfg.texto ?? ""), c));
+        await patch(ctx, c, { aguardando: { ...ag, reacoes: 1 } });
+        return;
+      }
+      // dúvida/objeção no meio das perguntas ("é golpe?", "demora quanto?"): responde e repete a pergunta, sem salvar como resposta
+      if (tipo === "texto" && !op.atrasada && cfg.aceitaDuvida !== false && ehDuvidaNoMeio(t) && Number(c.campos.__duvidas ?? 0) < 5) {
+        await responderDuvidaNoMeio(ctx, c, funil, texto, preencher(String(cfg.texto ?? ""), c));
+        return;
+      }
       if (valido) {
         if (cfg.salvarEm) {
           const chave = String(cfg.salvarEm);
@@ -873,6 +890,11 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
       if (i < 0) i = opcaoPorPalavra(texto, opcoes);
       if (i >= 0) return seguir(`opcao_${i}`);
       if (op.atrasada) return; // falou enquanto o robô ainda mandava a pergunta
+      if (ehDuvidaNoMeio(texto) && Number(c.campos.__duvidas ?? 0) < 5) {
+        const lista = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
+        await responderDuvidaNoMeio(ctx, c, funil, texto, `${preencher(String(cfg.texto ?? ""), c)}\n\n${lista}`);
+        return;
+      }
       // já repetiu as opções uma vez: não insiste nem segue sozinho; se não escolher, o "Não respondeu" (lembretes) age no tempo dele
       if (ag.tentativas >= 1) return;
       const lista = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
@@ -1131,6 +1153,44 @@ async function combinarDepois(ctx: Ctx, c: Contato, funil: Funil, texto: string,
   await enviarTexto(ctx, c, preencher(msg.replace("{, nome}", c.nome ? `, ${c.nome.split(" ")[0]}` : ""), c));
   await ctx.store.agendar(c, "lembrete_amanha", quando, { funil_id: funil.id, msg: cfg.msgLembreteAmanha ?? null });
   return true;
+}
+
+/** Pergunta ou objeção curta no meio do atendimento (antes do Pix). Texto longo (história, detalhes) não conta. */
+export function ehDuvidaNoMeio(texto: string) {
+  const t = normalizar(texto);
+  if (t.split(/\s+/).filter(Boolean).length > 25) return false;
+  if (querInformacao(texto)) return true;
+  return /\b(golpe|confiavel|confiar|seguro|garantia|vou pensar|pensar melhor|depois eu vejo|depois vejo|ta caro|muito caro|caro demais|nao sei se)\b/.test(t);
+}
+
+/** Responde a dúvida (resposta pronta das Objeções, ou IA) sem oferecer Pix, e repete a pergunta em aberto. */
+async function responderDuvidaNoMeio(ctx: Ctx, c: Contato, funil: Funil, texto: string, retomar: string) {
+  const usos = Number(c.campos.__duvidas ?? 0);
+  await patch(ctx, c, { campos: { ...c.campos, __duvidas: String(usos + 1) } });
+  const obj = funil.grafo.nodes.find((n) => n.data.tipo === "objecoes")?.data.config ?? {};
+  let respondeu = false;
+  const pronta = ((obj.objecoes ?? []) as { palavras: string; resposta: string }[]).find((o) => contemAlguma(texto, palavras(o.palavras)))?.resposta;
+  if (pronta) {
+    await enviarTexto(ctx, c, preencher(pronta.replace(/\s*(Posso (gerar|te mandar)[^?]*\?)\s*$/i, ""), c));
+    respondeu = true;
+  } else if (obj.iaLigada && ctx.ia) {
+    const r = await ctx.ia(c, {
+      instrucoes: [
+        obj.iaInstrucoes || "Você é a pessoa que atende este produto no WhatsApp: simpática, acolhedora e direta.",
+        "MOMENTO: você está no meio do atendimento, coletando as informações do pedido. O cliente AINDA NÃO pediu para pagar.",
+        "Responda SÓ a dúvida ou objeção dele, com sinceridade, em 1 a 3 frases curtas. Não invente nada fora das INFORMAÇÕES DO PRODUTO.",
+        "PROIBIDO: oferecer Pix, falar em pagamento, gerar Pix, mandar chave ou pedir comprovante. Não termine com pergunta: a próxima pergunta do atendimento é enviada logo depois.",
+      ].join("\n"),
+      conhecimento: obj.iaConhecimento || "",
+      objetivo: "tirar a dúvida do cliente para ele continuar o pedido",
+    });
+    if (!("erro" in r)) {
+      await enviarRespostaIA(ctx, c, r.resposta, false);
+      respondeu = true;
+    } else ctx.log?.(`IA (dúvida no meio) falhou: ${r.erro}`);
+  }
+  if (!respondeu) await enviarTexto(ctx, c, "Boa pergunta! 😊 Já te explico tudo direitinho por aqui.");
+  if (retomar.trim()) await enviarTexto(ctx, c, `Pra gente continuar 👇\n${retomar}`);
 }
 
 async function duvidaComPixAberto(ctx: Ctx, c: Contato, funil: Funil, texto: string) {
