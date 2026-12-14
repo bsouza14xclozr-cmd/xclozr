@@ -377,8 +377,17 @@ async function conferirPendentes(cfg: Record<string, string>) {
 }
 
 // Reiniciar o fluxo de um contato pelo painel (CRM / Conversas)
+/** Chamada interna (assistente via SQL/pg_net): mesmo segredo do relógio + cabeçalho x-dono. */
+async function donoInterno(req: Request): Promise<string | null> {
+  const seg = req.headers.get("x-segredo");
+  const dono = req.headers.get("x-dono");
+  if (!seg || !dono) return null;
+  const cfg = await configMotor(db);
+  return cfg.segredo_relogio && seg === cfg.segredo_relogio ? dono : null;
+}
+
 async function reiniciarFluxo(req: Request) {
-  const donoId = await usuarioDoJwt(req);
+  const donoId = (await usuarioDoJwt(req)) ?? (await donoInterno(req));
   if (!donoId) return json({ erro: "não autenticado" }, 401);
   const corpo = await req.json().catch(() => ({}));
   const { data: linha } = await db.from("contatos").select(CAMPOS_CONTATO).eq("id", String(corpo.contato_id ?? "")).eq("dono_id", donoId).maybeSingle();
@@ -411,7 +420,7 @@ async function reiniciarFluxo(req: Request) {
 
 // Resposta manual pelo painel (tela Conversas): texto, arquivo/mídia ou entrega de produto
 async function enviarManual(req: Request) {
-  const donoId = await usuarioDoJwt(req);
+  const donoId = (await usuarioDoJwt(req)) ?? (await donoInterno(req));
   if (!donoId) return json({ erro: "não autenticado" }, 401);
   const corpo = await req.json().catch(() => ({}));
   const { data: linha } = await db.from("contatos").select(CAMPOS_CONTATO).eq("id", String(corpo.contato_id ?? "")).eq("dono_id", donoId).maybeSingle();
