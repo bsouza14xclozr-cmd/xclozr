@@ -3017,15 +3017,13 @@ async function funilPadraoDe(donoId, contato, texto) {
   if (temRegra) {
     const esc = escolherFunil(lista, { anuncio, campanha, texto });
     if (esc && esc.motivo !== "padrão") {
-      const mesmos = lista.filter(
-        (x) => esc.motivo === "anúncio" ? x.entrada?.anuncios?.includes(anuncio) : esc.motivo === "campanha" ? x.entrada?.campanhas?.includes(campanha) : x.id === esc.id
-      );
-      if (mesmos.length > 1) {
-        const ordenados = [...mesmos].sort((a, b) => a.id.localeCompare(b.id));
-        let h = 0;
-        for (const ch of contato.id) h = h * 31 + ch.charCodeAt(0) >>> 0;
-        esc.id = ordenados[h % ordenados.length].id;
-        esc.motivo += ` (teste entre ${mesmos.length} funis)`;
+      const { data: tAtivo } = await db.from("testes_ab").select("funis").eq("dono_id", donoId).eq("ativo", true).maybeSingle();
+      if (tAtivo?.funis?.includes(esc.id)) {
+        const sorteado = await funilDoTeste(donoId, contato.id);
+        if (sorteado) {
+          esc.id = sorteado;
+          esc.motivo += " + teste A/B";
+        }
       }
       const f = await store.funil(esc.id);
       if (f) {

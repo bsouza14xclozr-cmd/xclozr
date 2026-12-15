@@ -100,17 +100,15 @@ async function funilPadraoDe(donoId: string, contato: M.Contato, texto?: string)
   if (temRegra) {
     const esc = escolherFunil(lista, { anuncio, campanha, texto });
     if (esc && esc.motivo !== "padrão") {
-      // vários funis com a mesma regra (ex.: 2 funis na mesma campanha) = teste: divide os leads meio a meio,
-      // sempre o mesmo funil para o mesmo contato
-      const mesmos = lista.filter((x) =>
-        esc.motivo === "anúncio" ? x.entrada?.anuncios?.includes(anuncio!) : esc.motivo === "campanha" ? x.entrada?.campanhas?.includes(campanha!) : x.id === esc.id
-      );
-      if (mesmos.length > 1) {
-        const ordenados = [...mesmos].sort((a, b) => a.id.localeCompare(b.id));
-        let h = 0;
-        for (const ch of contato.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-        esc.id = ordenados[h % ordenados.length].id;
-        esc.motivo += ` (teste entre ${mesmos.length} funis)`;
+      // teste A/B ativo que inclui o funil escolhido pela regra (ex.: 2 funis na mesma campanha):
+      // o sorteio do teste decide (fica registrado e aparece no painel de Teste A/B)
+      const { data: tAtivo } = await db.from("testes_ab").select("funis").eq("dono_id", donoId).eq("ativo", true).maybeSingle();
+      if ((tAtivo as { funis?: string[] } | null)?.funis?.includes(esc.id)) {
+        const sorteado = await funilDoTeste(donoId, contato.id);
+        if (sorteado) {
+          esc.id = sorteado;
+          esc.motivo += " + teste A/B";
+        }
       }
       const f = await store.funil(esc.id);
       if (f) {
