@@ -4,6 +4,7 @@
 // Com motor_config.sunoapi_key preenchida, a música é gerada pela API do sunoapi.org, sem o script.
 // 1 geração = 2 versões: qtd 1 entrega a versão 1, qtd 2 entrega as 2.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { cortarMp3, inicioDoRefrao } from "./previa.ts";
 
 const db: SupabaseClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -225,8 +226,9 @@ function dadosDaMusica(campos: Record<string, string>, n: 1 | 2) {
   };
 }
 
-async function criarPedido(req: Request) {
+async function criarPedido(req: Request, comoPrevia = false) {
   const corpo = await req.json().catch(() => ({}));
+  if (comoPrevia) corpo.previa = true;
   const telefone = String(corpo.telefone ?? "").trim();
   if (!telefone) return json({ ok: false, erro: "telefone vazio" }, 400);
 
@@ -240,13 +242,33 @@ async function criarPedido(req: Request) {
   if (!contato) return json({ ok: false, erro: "contato não encontrado" }, 404);
 
   const campos = (contato.campos ?? {}) as Record<string, string>;
-  const qtd = /2/.test(String(corpo.qtd ?? campos.qtd ?? "")) ? 2 : 1;
+  const previa = corpo.previa === true || corpo.previa === "1" || corpo.previa === "true";
 
-  const dezMin = new Date(Date.now() - 10 * 60_000).toISOString();
-  const { data: recentes } = await db.from("musica_pedidos").select("id").eq("contato_id", contato.id).gte("criado_em", dezMin);
+  // pagou depois de ouvir a prévia: entrega a música completa que já está pronta (não gera de novo)
+  if (!previa) {
+    const seteDias = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    const { data: comPrevia } = await db
+      .from("musica_pedidos")
+      .select("*")
+      .eq("contato_id", contato.id)
+      .in("status", ["previa", "previa_gerando"])
+      .gte("criado_em", seteDias)
+      .order("criado_em", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (comPrevia) return json(await entregarCompleta(await config(), comPrevia, contato.id, campos, corpo.qtd));
+  }
+
+  const qtd = previa ? 2 : /2/.test(String(corpo.qtd ?? campos.qtd ?? "")) ? 2 : 1;
+  const janela = new Date(Date.now() - (previa ? 30 : 10) * 60_000).toISOString();
+  const { data: recentes } = await db.from("musica_pedidos").select("id").eq("contato_id", contato.id).gte("criado_em", janela);
   if ((recentes ?? []).length) return json({ ok: true, repetido: true });
 
-  const dados = { ...dadosDaMusica(campos, 1), qtd: String(qtd) };
+  const dados: Record<string, string> = { ...dadosDaMusica(campos, 1), qtd: String(qtd) };
+  if (previa) {
+    dados.previa = "1";
+    dados.depois = String(corpo.depois ?? "").trim();
+  }
   const { data: ped, error } = await db
     .from("musica_pedidos")
     .insert({ dono_id: contato.dono_id, contato_id: contato.id, numero_id: contato.numero_id, telefone: contato.telefone, ordem: 1, dados, status: "escrevendo" })
@@ -334,6 +356,8 @@ async function resultadoInterno(cfg: Cfg, p: Record<string, any>, todos: Clip[])
     audios.push({ url, capa: c.capa ?? null, duracao: Number(c.duracao) || null, suno_id: c.suno_id ?? null });
   }
   await db.from("musica_pedidos").update({ audios, status: "pronta", erro: null, atualizado_em: new Date().toISOString() }).eq("id", p.id);
+
+  if (p.dados?.previa === "1") return await enviarPrevia(cfg, { ...(p as any), audios });
 
   try {
     await entregar(cfg, { ...(p as any), audios });
@@ -474,6 +498,86 @@ async function entregar(cfg: Cfg, p: { dono_id: string; contato_id: string | nul
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Prévia: 20 s do refrão antes do pagamento                            */
+/* ------------------------------------------------------------------ */
+
+const SEG_PREVIA = 20;
+
+async function enviarPrevia(cfg: Cfg, p: Record<string, any>) {
+  try {
+    const v1 = p.audios[0];
+    const r = await fetch(v1.url, { signal: AbortSignal.timeout(60_000) });
+    if (!r.ok) throw new Error(`não baixei a música (${r.status})`);
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    let inicio: number | null = null;
+    if (cfg.sunoapi_key && p.task_id && v1.suno_id) inicio = await inicioDoRefrao(SUNOAPI, cfg.sunoapi_key, p.task_id, v1.suno_id);
+    const total = Number(v1.duracao) || 150;
+    const ini = inicio != null ? Math.max(0, inicio - 1) : total * 0.28; // sem a letra sincronizada: perto do 1º refrão
+    const corte = cortarMp3(bytes, ini, SEG_PREVIA);
+    const caminho = `${p.dono_id}/${p.id}-previa.mp3`;
+    const { error } = await db.storage.from("musicas").upload(caminho, corte.bytes, { contentType: "audio/mpeg", upsert: true });
+    if (error) throw new Error(`Storage: ${error.message}`);
+    const url = db.storage.from("musicas").getPublicUrl(caminho).data.publicUrl;
+
+    const para = p.dados?.para || "quem você ama";
+    const msgs: Msg[] = [
+      { tipo: "texto", texto: `🎧 Ficou pronta a prévia da sua música pra *${para}*!\nÉ só um trechinho de ${SEG_PREVIA} segundos 👇` },
+      { tipo: "audio", url },
+    ];
+    for (const m of msgs) {
+      await enviar(cfg, p.numero_id, p.telefone, m);
+      await registrar(p.dono_id, p.contato_id, m);
+      await new Promise((ok) => setTimeout(ok, 1200));
+    }
+    await db.from("musica_pedidos").update({ status: "previa", previa_url: url, erro: null, atualizado_em: new Date().toISOString() }).eq("id", p.id);
+    // o funil continua dali (normalmente: "gostou?" + chave Pix)
+    if (p.dados?.depois && p.contato_id) await continuarFunil(cfg, p.dono_id, p.contato_id, p.dados.depois);
+    return { ok: true, previa: true, inicio_refrao: inicio };
+  } catch (e) {
+    await db.from("musica_pedidos").update({ status: "pronta", erro: `prévia: ${(e as Error).message}`, atualizado_em: new Date().toISOString() }).eq("id", p.id);
+    await avisarDono(p.dono_id, `⚠️ Música do ${p.telefone}: ficou pronta mas não consegui mandar a prévia (${(e as Error).message}). Mande pelo painel.`);
+    return { ok: false, erro: (e as Error).message };
+  }
+}
+
+/** Pede ao motor para seguir o funil do contato a partir de um bloco. */
+async function continuarFunil(cfg: Cfg, donoId: string, contatoId: string, bloco: string) {
+  const { data: c } = await db.from("contatos").select("funil_id").eq("id", contatoId).maybeSingle();
+  if (!c?.funil_id) return;
+  for (let i = 0; i < 4; i++) {
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/motor/reiniciar`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-segredo": cfg.segredo_relogio ?? "", "x-dono": donoId },
+      body: JSON.stringify({ contato_id: contatoId, funil_id: c.funil_id, bloco_id: bloco }),
+      signal: AbortSignal.timeout(50_000),
+    }).catch(() => null);
+    if (r?.ok) return;
+    if (r && r.status !== 409) {
+      await avisarDono(donoId, `⚠️ Música: mandei a prévia mas o funil não continuou (${r.status}). Confira a conversa.`);
+      return;
+    }
+    await new Promise((ok) => setTimeout(ok, 4000)); // robô ocupado respondendo: tenta de novo
+  }
+}
+
+/** Depois do pagamento: manda a música completa (1 versão, ou as 2 se pagou o valor das 2). */
+async function entregarCompleta(cfg: Cfg, p: Record<string, any>, contatoId: string, campos: Record<string, string>, qtdPedida: unknown) {
+  if (!Array.isArray(p.audios) || !p.audios.length) return { ok: false, erro: "a música ainda não ficou pronta" };
+  const { data: pg } = await db.from("pagamentos").select("valor_centavos").eq("contato_id", contatoId).eq("status", "pago").order("pago_em", { ascending: false }).limit(1).maybeSingle();
+  const qtd = /2/.test(String(qtdPedida ?? campos.qtd ?? "")) || Number(pg?.valor_centavos ?? 0) >= Number(cfg.musica_preco_2_centavos || 2000) ? 2 : 1;
+  const audios = p.audios.slice(0, qtd);
+  try {
+    await entregar(cfg, { ...(p as any), dados: { ...(p.dados ?? {}), qtd: String(qtd) }, audios });
+    await db.from("musica_pedidos").update({ status: "entregue", erro: null, dados: { ...(p.dados ?? {}), qtd: String(qtd) }, atualizado_em: new Date().toISOString() }).eq("id", p.id);
+    return { ok: true, entregue: true, qtd };
+  } catch (e) {
+    await db.from("musica_pedidos").update({ erro: `entrega: ${(e as Error).message}`, atualizado_em: new Date().toISOString() }).eq("id", p.id);
+    await avisarDono(p.dono_id, `⚠️ Pagamento confirmado mas não consegui entregar a música completa para ${p.telefone}: ${(e as Error).message}`);
+    return { ok: false, erro: (e as Error).message };
+  }
+}
+
 async function falhou(req: Request) {
   const corpo = await req.json().catch(() => ({}));
   const { data: p } = await db.from("musica_pedidos").select("id, dono_id, telefone, tentativas").eq("id", String(corpo.id ?? "")).maybeSingle();
@@ -507,7 +611,8 @@ Deno.serve(async (req) => {
   try {
     switch (url.searchParams.get("acao")) {
       case "pedido":
-        return await criarPedido(req);
+      case "previa":
+        return await criarPedido(req, url.searchParams.get("acao") === "previa");
       case "proximo":
         return await proximo(cfg);
       case "resultado":
