@@ -142,6 +142,30 @@ async function corpoPedidoPix(para, s, p) {
     }
   };
 }
+function corpoBotoes(texto, botoes) {
+  const corpoTexto = texto.slice(0, 1024) || "Escolha uma opção 👇";
+  if (botoes.length <= 3 && botoes.every((b) => b.length <= 20)) {
+    return {
+      type: "interactive",
+      interactive: {
+        type: "button",
+        body: { text: corpoTexto },
+        action: { buttons: botoes.map((b, i) => ({ type: "reply", reply: { id: `op_${i}`, title: b } })) }
+      }
+    };
+  }
+  return {
+    type: "interactive",
+    interactive: {
+      type: "list",
+      body: { text: corpoTexto },
+      action: {
+        button: "Ver opções",
+        sections: [{ title: "Opções", rows: botoes.slice(0, 10).map((b, i) => ({ id: `op_${i}`, title: b.slice(0, 24), ...b.length > 24 ? { description: b.slice(0, 72) } : {} })) }]
+      }
+    }
+  };
+}
 async function enviarOficial(cred, c, s) {
   const para = c.telefone.replace(/\D/g, "");
   const base2 = { messaging_product: "whatsapp", recipient_type: "individual", to: para };
@@ -169,7 +193,8 @@ async function enviarOficial(cred, c, s) {
     }
   }
   let corpo;
-  if (s.tipo === "texto") corpo = { ...base2, type: "text", text: { body: s.texto, preview_url: /https?:\/\//.test(s.texto) } };
+  if (s.tipo === "botoes") corpo = { ...base2, ...corpoBotoes(s.texto, s.botoes) };
+  else if (s.tipo === "texto") corpo = { ...base2, type: "text", text: { body: s.texto, preview_url: /https?:\/\//.test(s.texto) } };
   else if (s.tipo === "botao_copiar")
     corpo = { ...base2, type: "text", text: { body: `${s.titulo ? `*${s.titulo}*
 ` : ""}${s.texto}
@@ -433,6 +458,14 @@ async function enviar(ctx, c, s) {
   await ctx.envio.enviar(c, s);
   await ctx.store.registrarMensagemRobo(c, s);
 }
+async function enviarMenu(ctx, c, texto, opcoes, esperaMs = 1500) {
+  const t = preencher(texto, c).trim();
+  const ops = opcoes.map((o) => preencher(String(o), c).trim()).filter(Boolean);
+  if (!ops.length) return enviarTexto(ctx, c, t, esperaMs);
+  if (ops.length <= 10 && await ctx.envio.ehOficial?.(c)) return enviar(ctx, c, { tipo: "botoes", texto: t || "Escolha uma opção 👇", botoes: ops, esperaMs });
+  const linhas = ops.map((o, i) => `*${i + 1}.* ${o}`).join("\n");
+  await enviarTexto(ctx, c, [t, linhas].filter(Boolean).join("\n\n"), esperaMs);
+}
 async function enviarTexto(ctx, c, texto, esperaMs = 1500) {
   const t = preencher(texto, c).trim();
   if (t) await enviar(ctx, c, { tipo: "texto", texto: t, esperaMs });
@@ -577,8 +610,7 @@ async function executarBloco(ctx, c, funil, n, ultimaMensagem) {
       return esperarResposta(ctx, c, n, "pergunta", minutos(cfg.esperarMin, 60));
     case "menu": {
       const opcoes = cfg.opcoes ?? [];
-      const linhas = opcoes.map((o, i) => `*${i + 1}.* ${o}`).join("\n");
-      await enviarTexto(ctx, c, [cfg.texto ?? "", linhas].filter(Boolean).join("\n\n"));
+      await enviarMenu(ctx, c, String(cfg.texto ?? ""), opcoes);
       return esperarResposta(ctx, c, n, "menu", minutos(cfg.esperarMin, 60));
     }
     case "objecoes":
@@ -981,31 +1013,31 @@ ${preencher(String(cfg.texto ?? ""), c)}`);
       const opcoes = cfg.opcoes ?? [];
       const num = texto.match(/\d+/);
       let i = num ? Number(num[0]) - 1 : -1;
-      if (!(i >= 0 && i < opcoes.length)) i = opcoes.findIndex((o) => normalizar(texto).includes(normalizar(o)) && normalizar(o).length > 0);
+      if (!(i >= 0 && i < opcoes.length)) i = opcaoDoTexto(texto, opcoes);
       if (i < 0) i = opcaoPorPalavra(texto, opcoes);
       const longoMenu = Number(cfg.maxPalavras) > 0 && texto.trim().split(/\s+/).filter(Boolean).length > Number(cfg.maxPalavras);
       if (longoMenu && cfg.adiantarPara) {
         await guardarAdiantado(ctx, c, String(cfg.adiantarPara), texto.trim());
         if (op.atrasada) return;
-        const lista2 = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
-        await enviarTexto(ctx, c, `Anotei isso pra usar na música 📝
+        await enviarMenu(ctx, c, `Anotei isso pra usar na música 📝
 
-${preencher(String(cfg.texto ?? ""), c)}
-
-${lista2}`);
+${String(cfg.texto ?? "")}`, opcoes);
         return;
       }
       if (i >= 0) return seguir(`opcao_${i}`);
       if (op.atrasada) return;
       if (ehDuvidaNoMeio(texto) && Number(c.campos.__duvidas ?? 0) < 5) {
-        const lista2 = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
-        await responderDuvidaNoMeio(ctx, c, funil, texto, `${preencher(String(cfg.texto ?? ""), c)}
-
-${lista2}`);
+        await responderDuvidaNoMeio(ctx, c, funil, texto, String(cfg.texto ?? ""), opcoes);
         return;
       }
       if (ag.tentativas >= 1) return;
+      const botoes = await ctx.envio.ehOficial?.(c);
       const lista = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
+      if (botoes) {
+        await enviarMenu(ctx, c, ehReacao(texto) ? "🙏 Só pra eu te mostrar o certo, toca numa opção:" : String(cfg.msgInvalida || "Toca numa das opções aqui embaixo 🙂"), opcoes);
+        await patch(ctx, c, { aguardando: { ...ag, tentativas: ag.tentativas + 1 } });
+        return;
+      }
       return repetir(ehReacao(texto) ? `🙏 Só pra eu te mostrar o certo, me conta: é pra onde?
 
 ${lista}` : cfg.msgInvalida || `Me responde com o número da opção, tá? 🙂
@@ -1153,6 +1185,23 @@ async function pixPago(ctx, c, pagamentoId) {
   await executarDesde(ctx, c, funil, proximo(funil, ativo.bloco, "pagou"), "");
 }
 var PALAVRAS_VAZIAS = /* @__PURE__ */ new Set(["na", "no", "em", "de", "do", "da", "pra", "para", "com", "o", "a", "os", "as", "um", "uma", "e", "ou", "meu", "minha"]);
+function opcaoDoTexto(texto, opcoes) {
+  const limpa2 = (x) => normalizar(x).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  const t = limpa2(texto);
+  if (!t) return -1;
+  const ops = opcoes.map(limpa2);
+  let i = ops.findIndex((o) => o && o === t);
+  if (i >= 0) return i;
+  i = ops.findIndex((o) => o && ` ${t} `.includes(` ${o} `));
+  if (i >= 0) return i;
+  const iSim = ops.findIndex((o) => /^(sim|quero|gostei|amei)\b/.test(o));
+  const iNao = ops.findIndex((o) => /^(nao|não)\b/.test(o));
+  const nao = /^(nao|não|n|nop|nem)\b|\bnao gostei\b|\bnao curti\b|\bnao quero\b/.test(t);
+  if (nao && iNao >= 0) return iNao;
+  const sim = !nao && /^(sim|s|quero|gostei|amei|adorei|pode|claro|bora|isso|perfeito|lindo|linda|maravilhos[ao])\b/.test(t);
+  if (sim && iSim >= 0) return iSim;
+  return -1;
+}
 function opcaoPorPalavra(texto, opcoes) {
   const t = ` ${normalizar(texto).replace(/[^\p{L}\p{N}\s]/gu, " ")} `;
   const achadas = opcoes.map((o, i) => ({ i, hits: normalizar(o).replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length >= 4 && !PALAVRAS_VAZIAS.has(w)).filter((w) => t.includes(` ${w} `) || t.includes(` ${w.slice(0, -1)} `)).length })).filter((x) => x.hits > 0).sort((a, b) => b.hits - a.hits);
@@ -1243,7 +1292,7 @@ function ehDuvidaNoMeio(texto) {
   if (querInformacao(texto)) return true;
   return /\b(golpe|confiavel|confiar|seguro|garantia|vou pensar|pensar melhor|depois eu vejo|depois vejo|ta caro|muito caro|caro demais|nao sei se)\b/.test(t);
 }
-async function responderDuvidaNoMeio(ctx, c, funil, texto, retomar) {
+async function responderDuvidaNoMeio(ctx, c, funil, texto, retomar, opcoes) {
   const usos = Number(c.campos.__duvidas ?? 0);
   await patch(ctx, c, { campos: { ...c.campos, __duvidas: String(usos + 1) } });
   const obj = funil.grafo.nodes.find((n) => n.data.tipo === "objecoes")?.data.config ?? {};
@@ -1269,7 +1318,9 @@ async function responderDuvidaNoMeio(ctx, c, funil, texto, retomar) {
     } else ctx.log?.(`IA (dúvida no meio) falhou: ${r.erro}`);
   }
   if (!respondeu) await enviarTexto(ctx, c, "Boa pergunta! 😊 Já te explico tudo direitinho por aqui.");
-  if (retomar.trim()) await enviarTexto(ctx, c, `Pra gente continuar 👇
+  if (opcoes?.length) await enviarMenu(ctx, c, `Pra gente continuar 👇
+${retomar}`, opcoes);
+  else if (retomar.trim()) await enviarTexto(ctx, c, `Pra gente continuar 👇
 ${retomar}`);
 }
 async function duvidaComPixAberto(ctx, c, funil, texto) {
@@ -1675,7 +1726,8 @@ function criarStore(db2, donoId) {
       await db2.from("execucoes_bloco").insert({ dono_id: donoId, funil_id: funilId, bloco_id: blocoId, contato_id: c.id, saida });
     },
     async registrarMensagemRobo(c, s) {
-      const conteudo = s.tipo === "texto" ? s.texto : s.tipo === "botao_copiar" ? `${s.titulo}
+      const conteudo = s.tipo === "texto" ? s.texto : s.tipo === "botoes" ? `${s.texto}
+${s.botoes.map((b) => `[🔘 ${b}]`).join(" ")}` : s.tipo === "botao_copiar" ? `${s.titulo}
 ${s.texto}
 [📋 ${s.rotulo}]` : s.tipo === "botao_pix" ? `${s.titulo}
 ${s.texto}
@@ -1684,7 +1736,7 @@ ${s.texto}
         dono_id: donoId,
         contato_id: c.id,
         autor: "robo",
-        tipo: s.tipo === "botao_copiar" || s.tipo === "botao_pix" ? "texto" : s.tipo,
+        tipo: s.tipo === "botao_copiar" || s.tipo === "botao_pix" || s.tipo === "botoes" ? "texto" : s.tipo,
         conteudo,
         midia_url: "url" in s && /^https?:/.test(s.url) ? s.url : null
       });
@@ -1839,6 +1891,7 @@ async function tempoHumano(s) {
   }
   if (s.tipo === "arquivo") return variar(3500);
   if (s.tipo === "botao_copiar" || s.tipo === "botao_pix") return variar(2500);
+  if (s.tipo === "botoes") return Math.min(MAX_DELAY_TEXTO, variar(1800 + s.texto.length * 55));
   return variar(2500 + ("legenda" in s ? Math.min(6e3, (s.legenda ?? "").length * 40) : 0));
 }
 async function configMotor(db2) {
@@ -1908,9 +1961,10 @@ function criarEnvioEvolution(db2, cfg) {
           buttons: [{ type: "pix", currency: "BRL", name: s.nome, keyType: s.tipoChave, key: s.chave }],
           delay
         };
-      } else if (s.tipo === "texto") {
+      } else if (s.tipo === "texto" || s.tipo === "botoes") {
         rota = `/message/sendText/${inst}`;
-        corpo = { number: c.telefone, text: s.texto, delay };
+        const texto = s.tipo === "botoes" ? [s.texto, s.botoes.map((b, i) => `*${i + 1}.* ${b}`).join("\n")].filter(Boolean).join("\n\n") : s.texto;
+        corpo = { number: c.telefone, text: texto, delay };
       } else if (s.tipo === "audio") {
         rota = `/message/sendWhatsAppAudio/${inst}`;
         corpo = { number: c.telefone, audio: s.url, delay };

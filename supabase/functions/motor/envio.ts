@@ -100,6 +100,7 @@ export async function tempoHumano(s: Saida): Promise<number> {
   }
   if (s.tipo === "arquivo") return variar(3500);
   if (s.tipo === "botao_copiar" || s.tipo === "botao_pix") return variar(2500);
+  if (s.tipo === "botoes") return Math.min(MAX_DELAY_TEXTO, variar(1800 + s.texto.length * 55));
   return variar(2500 + ("legenda" in s ? Math.min(6000, (s.legenda ?? "").length * 40) : 0));
 }
 
@@ -180,9 +181,11 @@ export function criarEnvioEvolution(db: SupabaseClient, cfg: Record<string, stri
           buttons: [{ type: "pix", currency: "BRL", name: s.nome, keyType: s.tipoChave, key: s.chave }],
           delay,
         };
-      } else if (s.tipo === "texto") {
+      } else if (s.tipo === "texto" || s.tipo === "botoes") {
+        // Evolution (WhatsApp comum): botões de resposta não aparecem em todo celular, então vão como opções numeradas
         rota = `/message/sendText/${inst}`;
-        corpo = { number: c.telefone, text: s.texto, delay };
+        const texto = s.tipo === "botoes" ? [s.texto, s.botoes.map((b, i) => `*${i + 1}.* ${b}`).join("\n")].filter(Boolean).join("\n\n") : s.texto;
+        corpo = { number: c.telefone, text: texto, delay };
       } else if (s.tipo === "audio") {
         rota = `/message/sendWhatsAppAudio/${inst}`;
         corpo = { number: c.telefone, audio: s.url, delay };

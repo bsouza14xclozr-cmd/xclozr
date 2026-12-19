@@ -204,6 +204,32 @@ export async function corpoPedidoPix(para: string, s: { titulo: string; texto: s
   };
 }
 
+/** Botões de resposta rápida (até 3, título até 20 caracteres) ou lista "Ver opções" (até 10, título até 24). */
+export function corpoBotoes(texto: string, botoes: string[]) {
+  const corpoTexto = texto.slice(0, 1024) || "Escolha uma opção 👇";
+  if (botoes.length <= 3 && botoes.every((b) => b.length <= 20)) {
+    return {
+      type: "interactive",
+      interactive: {
+        type: "button",
+        body: { text: corpoTexto },
+        action: { buttons: botoes.map((b, i) => ({ type: "reply", reply: { id: `op_${i}`, title: b } })) },
+      },
+    };
+  }
+  return {
+    type: "interactive",
+    interactive: {
+      type: "list",
+      body: { text: corpoTexto },
+      action: {
+        button: "Ver opções",
+        sections: [{ title: "Opções", rows: botoes.slice(0, 10).map((b, i) => ({ id: `op_${i}`, title: b.slice(0, 24), ...(b.length > 24 ? { description: b.slice(0, 72) } : {}) })) }],
+      },
+    },
+  };
+}
+
 /** Converte uma saída do motor para o formato da Cloud API e envia. */
 export async function enviarOficial(cred: CredOficial, c: Contato, s: Saida) {
   const para = c.telefone.replace(/\D/g, "");
@@ -235,7 +261,8 @@ export async function enviarOficial(cred: CredOficial, c: Contato, s: Saida) {
     }
   }
   let corpo: Record<string, unknown>;
-  if (s.tipo === "texto") corpo = { ...base, type: "text", text: { body: s.texto, preview_url: /https?:\/\//.test(s.texto) } };
+  if (s.tipo === "botoes") corpo = { ...base, ...corpoBotoes(s.texto, s.botoes) };
+  else if (s.tipo === "texto") corpo = { ...base, type: "text", text: { body: s.texto, preview_url: /https?:\/\//.test(s.texto) } };
   else if (s.tipo === "botao_copiar")
     // a Cloud API não tem botão "copiar" fora de template: manda o texto e o código numa mensagem só para copiar
     corpo = { ...base, type: "text", text: { body: `${s.titulo ? `*${s.titulo}*\n` : ""}${s.texto}\n\n${s.codigo}` } };

@@ -79,7 +79,9 @@ export type Saida =
   | { tipo: "arquivo"; url: string; nome: string; esperaMs: number }
   /** mensagem com botão nativo "Copiar código" (Evolution sendButtons) */
   | { tipo: "botao_copiar"; titulo: string; texto: string; codigo: string; rotulo: string; rodape?: string; esperaMs: number }
-  | { tipo: "botao_pix"; titulo: string; texto: string; chave: string; tipoChave: TipoChave; nome: string; rodape?: string; valorCentavos?: number; esperaMs: number };
+  | { tipo: "botao_pix"; titulo: string; texto: string; chave: string; tipoChave: TipoChave; nome: string; rodape?: string; valorCentavos?: number; esperaMs: number }
+  /** pergunta com botões de resposta (API oficial: botões até 3 / lista até 10; Evolution: opções numeradas no texto) */
+  | { tipo: "botoes"; texto: string; botoes: string[]; esperaMs: number };
 
 export type PatchContato = Partial<Omit<Contato, "id" | "dono_id" | "telefone" | "simulacao">>;
 
@@ -264,6 +266,16 @@ async function enviar(ctx: Ctx, c: Contato, s: Saida) {
   await ctx.store.registrarMensagemRobo(c, s);
 }
 
+/** Pergunta com opções: na API oficial vira botões (até 3) ou lista (até 10); na Evolution, opções numeradas. */
+async function enviarMenu(ctx: Ctx, c: Contato, texto: string, opcoes: string[], esperaMs = 1500) {
+  const t = preencher(texto, c).trim();
+  const ops = opcoes.map((o) => preencher(String(o), c).trim()).filter(Boolean);
+  if (!ops.length) return enviarTexto(ctx, c, t, esperaMs);
+  if (ops.length <= 10 && (await ctx.envio.ehOficial?.(c))) return enviar(ctx, c, { tipo: "botoes", texto: t || "Escolha uma opção 👇", botoes: ops, esperaMs });
+  const linhas = ops.map((o, i) => `*${i + 1}.* ${o}`).join("\n");
+  await enviarTexto(ctx, c, [t, linhas].filter(Boolean).join("\n\n"), esperaMs);
+}
+
 async function enviarTexto(ctx: Ctx, c: Contato, texto: string, esperaMs = 1500) {
   const t = preencher(texto, c).trim();
   if (t) await enviar(ctx, c, { tipo: "texto", texto: t, esperaMs });
@@ -442,8 +454,7 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
 
     case "menu": {
       const opcoes = (cfg.opcoes ?? []) as string[];
-      const linhas = opcoes.map((o, i) => `*${i + 1}.* ${o}`).join("\n");
-      await enviarTexto(ctx, c, [cfg.texto ?? "", linhas].filter(Boolean).join("\n\n"));
+      await enviarMenu(ctx, c, String(cfg.texto ?? ""), opcoes);
       return esperarResposta(ctx, c, n, "menu", minutos(cfg.esperarMin, 60));
     }
 
@@ -907,27 +918,31 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
       const opcoes = (cfg.opcoes ?? []) as string[];
       const num = texto.match(/\d+/);
       let i = num ? Number(num[0]) - 1 : -1;
-      if (!(i >= 0 && i < opcoes.length)) i = opcoes.findIndex((o) => normalizar(texto).includes(normalizar(o)) && normalizar(o).length > 0);
+      if (!(i >= 0 && i < opcoes.length)) i = opcaoDoTexto(texto, opcoes);
       if (i < 0) i = opcaoPorPalavra(texto, opcoes);
       const longoMenu = Number(cfg.maxPalavras) > 0 && texto.trim().split(/\s+/).filter(Boolean).length > Number(cfg.maxPalavras);
       // texto longo no menu (ex.: a história escrita antes da hora): guarda pra depois e não confunde com a escolha
       if (longoMenu && cfg.adiantarPara) {
         await guardarAdiantado(ctx, c, String(cfg.adiantarPara), texto.trim());
         if (op.atrasada) return;
-        const lista = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
-        await enviarTexto(ctx, c, `Anotei isso pra usar na música 📝\n\n${preencher(String(cfg.texto ?? ""), c)}\n\n${lista}`);
+        await enviarMenu(ctx, c, `Anotei isso pra usar na música 📝\n\n${String(cfg.texto ?? "")}`, opcoes);
         return;
       }
       if (i >= 0) return seguir(`opcao_${i}`);
       if (op.atrasada) return; // falou enquanto o robô ainda mandava a pergunta
       if (ehDuvidaNoMeio(texto) && Number(c.campos.__duvidas ?? 0) < 5) {
-        const lista = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
-        await responderDuvidaNoMeio(ctx, c, funil, texto, `${preencher(String(cfg.texto ?? ""), c)}\n\n${lista}`);
+        await responderDuvidaNoMeio(ctx, c, funil, texto, String(cfg.texto ?? ""), opcoes);
         return;
       }
       // já repetiu as opções uma vez: não insiste nem segue sozinho; se não escolher, o "Não respondeu" (lembretes) age no tempo dele
       if (ag.tentativas >= 1) return;
+      const botoes = await ctx.envio.ehOficial?.(c);
       const lista = opcoes.map((o, k) => `*${k + 1}.* ${o}`).join("\n");
+      if (botoes) {
+        await enviarMenu(ctx, c, ehReacao(texto) ? "🙏 Só pra eu te mostrar o certo, toca numa opção:" : String(cfg.msgInvalida || "Toca numa das opções aqui embaixo 🙂"), opcoes);
+        await patch(ctx, c, { aguardando: { ...ag, tentativas: ag.tentativas + 1 } });
+        return;
+      }
       return repetir(ehReacao(texto) ? `🙏 Só pra eu te mostrar o certo, me conta: é pra onde?\n\n${lista}` : cfg.msgInvalida || `Me responde com o número da opção, tá? 🙂\n\n${lista}`);
     }
 
@@ -1109,6 +1124,26 @@ export async function pixPago(ctx: Ctx, c: Contato, pagamentoId: string) {
 const PALAVRAS_VAZIAS = new Set(["na", "no", "em", "de", "do", "da", "pra", "para", "com", "o", "a", "os", "as", "um", "uma", "e", "ou", "meu", "minha"]);
 
 /** "igreja" acha "Na igreja"; "grupo" acha "Na célula / grupo". */
+/** Qual opção o cliente escolheu pelo texto (ou pelo botão tocado): igual → palavra inteira → sim/não. */
+export function opcaoDoTexto(texto: string, opcoes: string[]) {
+  const limpa = (x: string) => normalizar(x).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  const t = limpa(texto);
+  if (!t) return -1;
+  const ops = opcoes.map(limpa);
+  let i = ops.findIndex((o) => o && o === t);
+  if (i >= 0) return i;
+  i = ops.findIndex((o) => o && ` ${t} `.includes(` ${o} `));
+  if (i >= 0) return i;
+  // botões tipo "SIM" / "NÃO GOSTEI": entende respostas de sim e de não escritas de outro jeito
+  const iSim = ops.findIndex((o) => /^(sim|quero|gostei|amei)\b/.test(o));
+  const iNao = ops.findIndex((o) => /^(nao|não)\b/.test(o));
+  const nao = /^(nao|não|n|nop|nem)\b|\bnao gostei\b|\bnao curti\b|\bnao quero\b/.test(t);
+  if (nao && iNao >= 0) return iNao;
+  const sim = !nao && /^(sim|s|quero|gostei|amei|adorei|pode|claro|bora|isso|perfeito|lindo|linda|maravilhos[ao])\b/.test(t);
+  if (sim && iSim >= 0) return iSim;
+  return -1;
+}
+
 export function opcaoPorPalavra(texto: string, opcoes: string[]) {
   const t = ` ${normalizar(texto).replace(/[^\p{L}\p{N}\s]/gu, " ")} `;
   const achadas = opcoes
@@ -1218,7 +1253,7 @@ export function ehDuvidaNoMeio(texto: string) {
 }
 
 /** Responde a dúvida (resposta pronta das Objeções, ou IA) sem oferecer Pix, e repete a pergunta em aberto. */
-async function responderDuvidaNoMeio(ctx: Ctx, c: Contato, funil: Funil, texto: string, retomar: string) {
+async function responderDuvidaNoMeio(ctx: Ctx, c: Contato, funil: Funil, texto: string, retomar: string, opcoes?: string[]) {
   const usos = Number(c.campos.__duvidas ?? 0);
   await patch(ctx, c, { campos: { ...c.campos, __duvidas: String(usos + 1) } });
   const obj = funil.grafo.nodes.find((n) => n.data.tipo === "objecoes")?.data.config ?? {};
@@ -1244,7 +1279,8 @@ async function responderDuvidaNoMeio(ctx: Ctx, c: Contato, funil: Funil, texto: 
     } else ctx.log?.(`IA (dúvida no meio) falhou: ${r.erro}`);
   }
   if (!respondeu) await enviarTexto(ctx, c, "Boa pergunta! 😊 Já te explico tudo direitinho por aqui.");
-  if (retomar.trim()) await enviarTexto(ctx, c, `Pra gente continuar 👇\n${retomar}`);
+  if (opcoes?.length) await enviarMenu(ctx, c, `Pra gente continuar 👇\n${retomar}`, opcoes);
+  else if (retomar.trim()) await enviarTexto(ctx, c, `Pra gente continuar 👇\n${retomar}`);
 }
 
 async function duvidaComPixAberto(ctx: Ctx, c: Contato, funil: Funil, texto: string) {

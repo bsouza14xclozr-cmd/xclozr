@@ -115,6 +115,7 @@ async function escreverLetra(donoId: string, dados: Record<string, string>) {
     `Estilo/ritmo desejado: ${dados.estilo || "o que combinar com a ocasião"}`,
     `Voz: ${dados.voz || "o que combinar com o estilo"}`,
     `História e detalhes contados pelo cliente: ${dados.historia || "(sem detalhes)"}`,
+    ...(dados.ajuste ? [`O cliente ouviu uma primeira versão e NÃO gostou. O que ele quer diferente (siga isto com prioridade, inclusive no estilo): ${dados.ajuste}`] : []),
   ].join("\n");
   let ultimoErro = "";
   for (let i = 0; i < 2; i++) {
@@ -260,14 +261,21 @@ async function criarPedido(req: Request, comoPrevia = false) {
   }
 
   const qtd = previa ? 2 : /2/.test(String(corpo.qtd ?? campos.qtd ?? "")) ? 2 : 1;
-  const janela = new Date(Date.now() - (previa ? 30 : 10) * 60_000).toISOString();
-  const { data: recentes } = await db.from("musica_pedidos").select("id").eq("contato_id", contato.id).gte("criado_em", janela);
-  if ((recentes ?? []).length) return json({ ok: true, repetido: true });
+  const refazer = previa && (corpo.refazer === true || corpo.refazer === "1" || corpo.refazer === "true");
+  if (refazer) {
+    // "não gostei": a prévia anterior sai de cena (não pode ser entregue por engano depois do Pix)
+    await db.from("musica_pedidos").update({ status: "erro", erro: "substituída: o cliente pediu outra versão", atualizado_em: new Date().toISOString() }).eq("contato_id", contato.id).eq("status", "previa");
+  } else {
+    const janela = new Date(Date.now() - (previa ? 30 : 10) * 60_000).toISOString();
+    const { data: recentes } = await db.from("musica_pedidos").select("id").eq("contato_id", contato.id).gte("criado_em", janela);
+    if ((recentes ?? []).length) return json({ ok: true, repetido: true });
+  }
 
   const dados: Record<string, string> = { ...dadosDaMusica(campos, 1), qtd: String(qtd) };
   if (previa) {
     dados.previa = "1";
     dados.depois = String(corpo.depois ?? "").trim();
+    if (refazer) dados.ajuste = limpa(campos.m1_ajuste);
   }
   const { data: ped, error } = await db
     .from("musica_pedidos")
