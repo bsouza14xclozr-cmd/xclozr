@@ -29,6 +29,12 @@ export function validarFunil(nodes: NoBloco[], edges: Edge[], produtos: { id: st
       if (alcancados.has(id)) continue;
       alcancados.add(id);
       for (const e of edges) if (e.source === id) fila.push(e.target);
+      // integração que retoma o funil num bloco depois (ex.: prévia da música → "depois": "pos_previa")
+      const no = nodes.find((x) => x.id === id);
+      if (no?.data.tipo === "integracao") {
+        const corpo = String((no.data.config as { corpo?: string } | undefined)?.corpo ?? "");
+        for (const m of corpo.matchAll(/"depois"\s*:\s*"([^"{}]+)"/g)) if (nodes.some((x) => x.id === m[1])) fila.push(m[1]);
+      }
     }
   }
 
@@ -38,7 +44,8 @@ export function validarFunil(nodes: NoBloco[], edges: Edge[], produtos: { id: st
     const c = n.data.config ?? {};
     const nome = blocoDe(n.data.tipo).nome;
     // bloco solto nunca roda: só avisa e não cobra o resto
-    if (n.data.tipo !== "inicio" && inicio && !alcancados.has(n.id)) {
+    // objeções solto é de propósito: o robô usa como base para responder dúvidas no meio do funil
+    if (n.data.tipo !== "inicio" && n.data.tipo !== "objecoes" && inicio && !alcancados.has(n.id)) {
       add(n.id, "aviso", `${nome}: bloco solto, nenhuma seta chega nele (ele nunca roda).`);
       continue;
     }
