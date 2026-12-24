@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui";
 import { brl } from "@/lib/dinheiro";
+import { PixelsPorFunil } from "./PixelsPorFunil";
 
 const inputCls =
   "w-full min-h-11 rounded-[10px] border border-borda bg-fundo px-3 text-sm text-texto placeholder:text-suave/70 focus:border-limao focus:outline-none";
@@ -237,6 +238,8 @@ export function AbaConversoes() {
         )}
         {msg && <p className={`text-sm ${msg.ok ? "text-limao" : "text-vermelho"}`}>{msg.texto}</p>}
       </Card>
+
+      <PixelsPorFunil principal={cfg ? cfg.pixel_nome ?? cfg.pixel_id : null} />
 
       {cfg && (
         <Card title="Últimos eventos enviados">
