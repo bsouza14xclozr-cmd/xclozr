@@ -284,6 +284,8 @@ export const BLOCOS: Record<TipoBloco, BlocoDef> = {
       { tipo: "numero", chave: "tentativas", rotulo: "Tentativas antes de desistir", min: 1 },
       { tipo: "numero", chave: "maxPalavras", rotulo: "Resposta curta: máximo de palavras (0 = sem limite)", min: 0, dica: "Texto maior que isso não vale como resposta (ex.: o cliente colou a história na pergunta do nome)." },
       { tipo: "texto", chave: "adiantarPara", rotulo: "Texto longo adiantado vai para o campo", placeholder: "m1_historia", dica: "O robô guarda o texto nesse campo, avisa que anotou e repete a pergunta." },
+      { tipo: "booleano", chave: "aceitaMidia", rotulo: "Receber fotos enquanto espera", dica: "Fotos não contam como resposta: o robô guarda, confirma a primeira e espera o texto (ex.: fotos do videoclipe + mensagem final)." },
+      { tipo: "textarea", chave: "msgMidia", rotulo: "Mensagem ao receber a primeira foto", placeholder: "📸 Recebi! Pode mandar as outras. Quando terminar, me escreve aqui embaixo 👇" },
     ],
     padrao: () => ({ texto: "", tipoResposta: "texto", salvarEm: "", esperarMin: 60, msgInvalida: "", tentativas: 2 }),
     saidas: () => [

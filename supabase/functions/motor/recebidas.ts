@@ -21,6 +21,9 @@ async function baixarEvolution(cfg: Record<string, string>, instancia: string, w
 }
 
 function extensao(mime: string) {
+  if (/png/.test(mime)) return "png";
+  if (/webp/.test(mime)) return "webp";
+  if (/jpe?g|image\//.test(mime)) return "jpg";
   if (/ogg|opus/.test(mime)) return "ogg";
   if (/mpeg|mp3/.test(mime)) return "mp3";
   if (/mp4|m4a|aac/.test(mime)) return "m4a";
@@ -31,6 +34,15 @@ function extensao(mime: string) {
 
 /** Baixa, guarda no bucket e devolve o áudio (para transcrever). Nunca lança: em falha devolve null. */
 export async function guardarAudioRecebido(db: SupabaseClient, cfg: Record<string, string>, d: Dados): Promise<{ bytes: Uint8Array; mime: string } | null> {
+  return guardarMidiaRecebida(db, cfg, d, "audio");
+}
+
+/** Foto que o cliente mandou (ex.: fotos do videoclipe): guarda no bucket privado para você ver em Conversas. */
+export async function guardarImagemRecebida(db: SupabaseClient, cfg: Record<string, string>, d: Dados) {
+  return guardarMidiaRecebida(db, cfg, d, "imagem");
+}
+
+async function guardarMidiaRecebida(db: SupabaseClient, cfg: Record<string, string>, d: Dados, tipo: "audio" | "imagem"): Promise<{ bytes: Uint8Array; mime: string } | null> {
   try {
     let midia: { base64: string; mime: string };
     if (d.midiaOficial) {
@@ -43,17 +55,17 @@ export async function guardarAudioRecebido(db: SupabaseClient, cfg: Record<strin
       if (!num?.instancia) throw new Error("número sem instância");
       midia = await baixarEvolution(cfg, num.instancia, d.waId);
     }
-    const mime = midia.mime.startsWith("audio/") ? midia.mime : "audio/ogg";
+    const mime = tipo === "imagem" ? (midia.mime.startsWith("image/") ? midia.mime : "image/jpeg") : midia.mime.startsWith("audio/") ? midia.mime : "audio/ogg";
     const bin = atob(midia.base64.replace(/^data:[^,]+,/, ""));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const caminho = `${d.donoId}/${d.contatoId}/${d.mensagemId}.${extensao(mime)}`;
     const { error } = await db.storage.from("recebidas").upload(caminho, bytes, { contentType: mime, upsert: true });
     if (error) throw new Error(error.message);
-    await db.from("mensagens").update({ tipo: "audio", midia_url: `${PREFIXO_RECEBIDAS}${caminho}` }).eq("id", d.mensagemId);
+    await db.from("mensagens").update({ tipo, midia_url: `${PREFIXO_RECEBIDAS}${caminho}` }).eq("id", d.mensagemId);
     return { bytes, mime };
   } catch (e) {
-    console.error(`áudio recebido não foi guardado: ${(e as Error).message}`);
+    console.error(`${tipo} recebido não foi guardado: ${(e as Error).message}`);
     return null;
   }
 }

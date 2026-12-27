@@ -310,6 +310,9 @@ async function baixarEvolution(cfg, instancia, waId) {
   return { base64: String(j.base64), mime: String(j.mimetype || "audio/ogg").split(";")[0] };
 }
 function extensao(mime) {
+  if (/png/.test(mime)) return "png";
+  if (/webp/.test(mime)) return "webp";
+  if (/jpe?g|image\//.test(mime)) return "jpg";
   if (/ogg|opus/.test(mime)) return "ogg";
   if (/mpeg|mp3/.test(mime)) return "mp3";
   if (/mp4|m4a|aac/.test(mime)) return "m4a";
@@ -318,6 +321,12 @@ function extensao(mime) {
   return "ogg";
 }
 async function guardarAudioRecebido(db2, cfg, d) {
+  return guardarMidiaRecebida(db2, cfg, d, "audio");
+}
+async function guardarImagemRecebida(db2, cfg, d) {
+  return guardarMidiaRecebida(db2, cfg, d, "imagem");
+}
+async function guardarMidiaRecebida(db2, cfg, d, tipo) {
   try {
     let midia;
     if (d.midiaOficial) {
@@ -330,17 +339,17 @@ async function guardarAudioRecebido(db2, cfg, d) {
       if (!num?.instancia) throw new Error("número sem instância");
       midia = await baixarEvolution(cfg, num.instancia, d.waId);
     }
-    const mime = midia.mime.startsWith("audio/") ? midia.mime : "audio/ogg";
+    const mime = tipo === "imagem" ? midia.mime.startsWith("image/") ? midia.mime : "image/jpeg" : midia.mime.startsWith("audio/") ? midia.mime : "audio/ogg";
     const bin = atob(midia.base64.replace(/^data:[^,]+,/, ""));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const caminho = `${d.donoId}/${d.contatoId}/${d.mensagemId}.${extensao(mime)}`;
     const { error } = await db2.storage.from("recebidas").upload(caminho, bytes, { contentType: mime, upsert: true });
     if (error) throw new Error(error.message);
-    await db2.from("mensagens").update({ tipo: "audio", midia_url: `${PREFIXO_RECEBIDAS}${caminho}` }).eq("id", d.mensagemId);
+    await db2.from("mensagens").update({ tipo, midia_url: `${PREFIXO_RECEBIDAS}${caminho}` }).eq("id", d.mensagemId);
     return { bytes, mime };
   } catch (e) {
-    console.error(`áudio recebido não foi guardado: ${e.message}`);
+    console.error(`${tipo} recebido não foi guardado: ${e.message}`);
     return null;
   }
 }
@@ -1016,6 +1025,12 @@ async function receberMensagem(ctx, c, funilPadrao, texto, op = {}) {
       const tipo = cfg.tipoResposta ?? "texto";
       const t = texto.trim();
       const valido = tipo === "qualquer" || tipo === "numero" && /\d/.test(t) || tipo === "email" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t) || tipo === "texto" && t.length > 0;
+      if (cfg.aceitaMidia && /^\[(imagem|arquivo)\]$/.test(t)) {
+        const qtd = Number(c.campos.__midias ?? 0) + 1;
+        await patch(ctx, c, { campos: { ...c.campos, __midias: String(qtd) } });
+        if (qtd === 1) await enviarTexto(ctx, c, String(cfg.msgMidia || "📸 Recebi! Pode mandar as outras. Quando terminar, me escreve aqui embaixo 👇"));
+        return;
+      }
       if (tipo === "texto" && /^\[(áudio|imagem|figurinha|arquivo)\]$/.test(t)) {
         if (!op.atrasada)
           await enviarTexto(ctx, c, t === "[áudio]" ? "Ops, por aqui eu não consigo ouvir áudio 😅 Pode me escrever? Nem que seja curtinho 🙏" : "Pode me responder escrevendo, por favor? 🙏");
@@ -3664,6 +3679,9 @@ async function processarEntrada(cfg, e) {
       texto = transcrito;
       await db.from("mensagens").update({ conteudo: `🎤 ${transcrito}` }).eq("id", msgCliente.id);
     }
+  }
+  if (e.comprovante && msgCliente?.id && texto === "[imagem]" && !chaveEnviada(contato)) {
+    await guardarImagemRecebida(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.comprovante.wa_id ?? null, midiaOficial: e.comprovante.midia_oficial ?? null });
   }
   if (e.comprovante && chaveEnviada(contato)) {
     await db.from("agendamentos").insert({ dono_id: donoId, contato_id: contato.id, tipo: "comprovante", executar_em: (/* @__PURE__ */ new Date()).toISOString(), dados: { ...e.comprovante, tentativa: 0 } });

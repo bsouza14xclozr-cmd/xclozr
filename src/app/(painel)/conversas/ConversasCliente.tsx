@@ -59,7 +59,7 @@ function previa(m?: Mensagem) {
 }
 
 /** Áudio que o cliente mandou: fica num bucket privado, então pede um link temporário para tocar. */
-function AudioRecebido({ caminho }: { caminho: string }) {
+function AudioRecebido({ caminho, imagem = false }: { caminho: string; imagem?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [falhou, setFalhou] = useState(false);
   useEffect(() => {
@@ -76,8 +76,15 @@ function AudioRecebido({ caminho }: { caminho: string }) {
       vivo = false;
     };
   }, [caminho]);
-  if (falhou) return <span className="text-xs text-suave">🎤 Áudio (não consegui carregar)</span>;
-  if (!url) return <span className="text-xs text-suave">🎤 Carregando áudio…</span>;
+  if (falhou) return <span className="text-xs text-suave">{imagem ? "📷 Foto (não consegui carregar)" : "🎤 Áudio (não consegui carregar)"}</span>;
+  if (!url) return <span className="text-xs text-suave">{imagem ? "📷 Carregando foto…" : "🎤 Carregando áudio…"}</span>;
+  if (imagem)
+    return (
+      <a href={url} target="_blank" rel="noreferrer" title="Abrir foto em tamanho real">
+        {/* eslint-disable-next-line @next/next/no-img-element -- foto do cliente (link temporário) */}
+        <img src={url} alt="foto do cliente" className="max-h-60 rounded-lg" />
+      </a>
+    );
   return <audio src={url} controls preload="metadata" className="max-w-full" />;
 }
 
@@ -91,7 +98,7 @@ function Bolha({ m }: { m: Mensagem }) {
       <div className={`flex max-w-[78%] flex-col gap-1 rounded-2xl px-3.5 py-2 text-sm ${cor} ${minha ? "rounded-br-md" : "rounded-bl-md"}`}>
         {minha && <span className={`text-[11px] font-semibold ${m.autor === "robo" ? "text-limao" : "text-azul"}`}>{m.autor === "robo" ? "Robô" : "Você"}</span>}
         {m.midia_url?.startsWith(RECEBIDAS) ? (
-          <AudioRecebido caminho={m.midia_url.slice(RECEBIDAS.length)} />
+          <AudioRecebido caminho={m.midia_url.slice(RECEBIDAS.length)} imagem={m.tipo === "imagem"} />
         ) : m.midia_url && m.tipo === "imagem" ? (
           // eslint-disable-next-line @next/next/no-img-element -- mídia enviada pelo funil
           <img src={m.midia_url} alt={m.conteudo ?? "imagem"} className="max-h-60 rounded-lg" />
@@ -104,7 +111,7 @@ function Bolha({ m }: { m: Mensagem }) {
             {m.tipo === "arquivo" ? "📄 abrir arquivo" : `[${m.tipo}] abrir`}
           </a>
         ) : null}
-        {m.conteudo && !(m.tipo === "audio" && m.conteudo === "[áudio]") && <span className="whitespace-pre-wrap break-words leading-relaxed">{m.conteudo}</span>}
+        {m.conteudo && !(m.tipo === "audio" && m.conteudo === "[áudio]") && !(m.tipo === "imagem" && m.conteudo === "[imagem]") && <span className="whitespace-pre-wrap break-words leading-relaxed">{m.conteudo}</span>}
         <span className="self-end text-[10px] text-suave">{hora(m.criado_em)}</span>
       </div>
     </div>

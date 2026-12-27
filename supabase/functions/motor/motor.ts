@@ -864,6 +864,13 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
         (tipo === "email" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) ||
         (tipo === "texto" && t.length > 0);
       // áudio/figurinha/imagem numa pergunta de texto: o robô não ouve áudio, pede por escrito (não salva "[áudio]" como resposta)
+      // pergunta que recebe fotos (ex.: videoclipe): conta as fotos, confirma só a primeira e segue esperando o texto final
+      if (cfg.aceitaMidia && /^\[(imagem|arquivo)\]$/.test(t)) {
+        const qtd = Number(c.campos.__midias ?? 0) + 1;
+        await patch(ctx, c, { campos: { ...c.campos, __midias: String(qtd) } });
+        if (qtd === 1) await enviarTexto(ctx, c, String(cfg.msgMidia || "📸 Recebi! Pode mandar as outras. Quando terminar, me escreve aqui embaixo 👇"));
+        return;
+      }
       if (tipo === "texto" && /^\[(áudio|imagem|figurinha|arquivo)\]$/.test(t)) {
         if (!op.atrasada)
           await enviarTexto(ctx, c, t === "[áudio]" ? "Ops, por aqui eu não consigo ouvir áudio 😅 Pode me escrever? Nem que seja curtinho 🙏" : "Pode me responder escrevendo, por favor? 🙏");

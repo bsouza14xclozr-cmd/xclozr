@@ -5,7 +5,7 @@
 //   POST /motor/evolution   → webhook da Evolution API (?segredo=...)
 //   POST /motor/relogio     → chamado pelo pg_cron a cada poucos segundos (header x-segredo)
 //   GET  /motor/saude       → verificação
-import { guardarAudioRecebido, transcreverAudio } from "./recebidas.ts";
+import { guardarAudioRecebido, guardarImagemRecebida, transcreverAudio } from "./recebidas.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import * as M from "./motor.ts";
 import { CAMPOS_CONTATO, criarStore, linhaParaContato } from "./store.ts";
@@ -813,6 +813,11 @@ async function processarEntrada(cfg: Record<string, string>, e: Entrada) {
       texto = transcrito;
       await db.from("mensagens").update({ conteudo: `🎤 ${transcrito}` }).eq("id", msgCliente.id);
     }
+  }
+
+  // foto que não é comprovante (ex.: fotos do videoclipe): guarda para você ver em Conversas
+  if (e.comprovante && msgCliente?.id && texto === "[imagem]" && !chaveEnviada(contato)) {
+    await guardarImagemRecebida(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.comprovante.wa_id ?? null, midiaOficial: e.comprovante.midia_oficial ?? null });
   }
 
   // comprovante de quem recebeu a chave Pix pelo app: a IA lê e o Asaas confirma (copia e cola segue pelo gateway)
