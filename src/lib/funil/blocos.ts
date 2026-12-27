@@ -309,6 +309,8 @@ export const BLOCOS: Record<TipoBloco, BlocoDef> = {
       { tipo: "textarea", chave: "msgInvalida", rotulo: "Mensagem se escolher errado", placeholder: "Responda só com o número da opção 🙂" },
       { tipo: "numero", chave: "maxPalavras", rotulo: "Resposta curta: máximo de palavras (0 = sem limite)", min: 0, dica: "Texto maior que isso não vale como resposta (ex.: o cliente colou a história na pergunta do nome)." },
       { tipo: "texto", chave: "adiantarPara", rotulo: "Texto longo adiantado vai para o campo", placeholder: "m1_historia", dica: "O robô guarda o texto nesse campo, avisa que anotou e repete a pergunta." },
+      { tipo: "numero", chave: "longoSegue", rotulo: "Texto longo segue pela opção (0 = 1ª, 1 = 2ª… vazio = não segue)", min: 0, dica: "Ex.: 0 = quem mandou a história em vez de tocar SIM já segue pelo SIM." },
+      { tipo: "texto", chave: "msgLongo", rotulo: "Mensagem ao receber o texto longo", placeholder: "Que história linda! Anotei tudo 📝" },
       { tipo: "numero", chave: "esperarMin", rotulo: "Esperar resposta por", min: 1, sufixo: "minutos" },
     ],
     padrao: () => ({ texto: "", opcoes: ["Quero comprar", "Tenho uma dúvida"], msgInvalida: "", esperarMin: 60 }),
@@ -328,6 +330,9 @@ export const BLOCOS: Record<TipoBloco, BlocoDef> = {
     grupo: "venda",
     campos: [
       { tipo: "texto", chave: "palavrasCompra", rotulo: "Palavras de quem quer comprar", placeholder: "quero, sim, pix, bora, manda" },
+      { tipo: "numero", chave: "maxPalavras", rotulo: "Texto com mais de X palavras conta como compra (0 = não)", min: 0, dica: "Ex.: o cliente mandou a história em vez de responder SIM: já segue para Comprar." },
+      { tipo: "texto", chave: "adiantarPara", rotulo: "Guardar esse texto longo no campo", placeholder: "m1_historia" },
+      { tipo: "texto", chave: "msgLongo", rotulo: "Mensagem ao receber o texto longo", placeholder: "Que história linda! Anotei tudo 📝" },
       { tipo: "objecoes", chave: "objecoes", rotulo: "Objeções e respostas" },
       {
         tipo: "booleano",

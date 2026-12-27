@@ -448,9 +448,19 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
       return { saida: "seguir" };
     }
 
-    case "pergunta":
+    case "pergunta": {
+      // o cliente já mandou esta resposta antes (ex.: a história no lugar do SIM): não pergunta de novo
+      const chave = String(cfg.salvarEm ?? "").trim();
+      const jaTem = chave ? String(c.campos[chave] ?? "").trim() : "";
+      if (chave && c.campos[`__adiantado_${chave}`] && jaTem.split(/\s+/).filter(Boolean).length >= 15) {
+        const campos = { ...c.campos };
+        delete campos[`__adiantado_${chave}`];
+        await patch(ctx, c, { campos });
+        return { saida: "respondeu" };
+      }
       await enviarTexto(ctx, c, cfg.texto ?? "");
       return esperarResposta(ctx, c, n, "pergunta", minutos(cfg.esperarMin, 60));
+    }
 
     case "menu": {
       const opcoes = (cfg.opcoes ?? []) as string[];
@@ -931,6 +941,12 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
       // texto longo no menu (ex.: a história escrita antes da hora): guarda pra depois e não confunde com a escolha
       if (longoMenu && cfg.adiantarPara) {
         await guardarAdiantado(ctx, c, String(cfg.adiantarPara), texto.trim());
+        // mandou a história em vez de responder SIM: já é um sim, segue pela opção configurada (ex.: "SIM")
+        const segue = cfg.longoSegue === "" || cfg.longoSegue == null ? -1 : Number(cfg.longoSegue);
+        if (segue >= 0 && segue < opcoes.length) {
+          if (cfg.msgLongo) await enviarTexto(ctx, c, String(cfg.msgLongo));
+          return seguir(`opcao_${segue}`);
+        }
         if (op.atrasada) return;
         await enviarMenu(ctx, c, `Anotei isso pra usar na música 📝\n\n${String(cfg.texto ?? "")}`, opcoes);
         return;
@@ -964,6 +980,13 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
         await ctx.store.cancelarAgendamentos(c, ["timeout"]);
         await patch(ctx, c, { aguardando: { ...ag, tentativas: ag.tentativas + 1 } });
         return;
+      }
+      // mandou a história (texto longo) em vez de responder SIM: já é um sim — guarda a história e segue para "comprar"
+      const palavrasHist = texto.trim().split(/\s+/).filter(Boolean).length;
+      if (cfg.adiantarPara && Number(cfg.maxPalavras) > 0 && palavrasHist > Number(cfg.maxPalavras) && !negou(texto)) {
+        await guardarAdiantado(ctx, c, String(cfg.adiantarPara), texto.trim());
+        if (cfg.msgLongo) await enviarTexto(ctx, c, String(cfg.msgLongo));
+        return seguir("comprar");
       }
       if (
         !primeiraDoAtendente &&

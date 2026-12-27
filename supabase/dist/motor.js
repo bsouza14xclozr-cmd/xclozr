@@ -666,9 +666,18 @@ async function executarBloco(ctx, c, funil, n, ultimaMensagem) {
       }
       return { saida: "seguir" };
     }
-    case "pergunta":
+    case "pergunta": {
+      const chave = String(cfg.salvarEm ?? "").trim();
+      const jaTem = chave ? String(c.campos[chave] ?? "").trim() : "";
+      if (chave && c.campos[`__adiantado_${chave}`] && jaTem.split(/\s+/).filter(Boolean).length >= 15) {
+        const campos = { ...c.campos };
+        delete campos[`__adiantado_${chave}`];
+        await patch(ctx, c, { campos });
+        return { saida: "respondeu" };
+      }
       await enviarTexto(ctx, c, cfg.texto ?? "");
       return esperarResposta(ctx, c, n, "pergunta", minutos(cfg.esperarMin, 60));
+    }
     case "menu": {
       const opcoes = cfg.opcoes ?? [];
       await enviarMenu(ctx, c, String(cfg.texto ?? ""), opcoes);
@@ -1085,6 +1094,11 @@ ${preencher(String(cfg.texto ?? ""), c)}`);
       const longoMenu = Number(cfg.maxPalavras) > 0 && texto.trim().split(/\s+/).filter(Boolean).length > Number(cfg.maxPalavras);
       if (longoMenu && cfg.adiantarPara) {
         await guardarAdiantado(ctx, c, String(cfg.adiantarPara), texto.trim());
+        const segue = cfg.longoSegue === "" || cfg.longoSegue == null ? -1 : Number(cfg.longoSegue);
+        if (segue >= 0 && segue < opcoes.length) {
+          if (cfg.msgLongo) await enviarTexto(ctx, c, String(cfg.msgLongo));
+          return seguir(`opcao_${segue}`);
+        }
         if (op.atrasada) return;
         await enviarMenu(ctx, c, `Anotei isso pra usar na música 📝
 
@@ -1119,6 +1133,12 @@ ${lista}`);
         await ctx.store.cancelarAgendamentos(c, ["timeout"]);
         await patch(ctx, c, { aguardando: { ...ag, tentativas: ag.tentativas + 1 } });
         return;
+      }
+      const palavrasHist = texto.trim().split(/\s+/).filter(Boolean).length;
+      if (cfg.adiantarPara && Number(cfg.maxPalavras) > 0 && palavrasHist > Number(cfg.maxPalavras) && !negou(texto)) {
+        await guardarAdiantado(ctx, c, String(cfg.adiantarPara), texto.trim());
+        if (cfg.msgLongo) await enviarTexto(ctx, c, String(cfg.msgLongo));
+        return seguir("comprar");
       }
       if (!primeiraDoAtendente && !negou(texto) && !pergunta && (contemAlguma(texto, palavras(cfg.palavrasCompra)) || contemAlguma(semRepeticao(texto), palavras(cfg.palavrasCompra))) && // com IA, frase longa com "quero" pode ser outra coisa ("quero a placa para tirar foto"): a IA decide
       (!temIA || pedidoCurtoDeCompra(texto)))
