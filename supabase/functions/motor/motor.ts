@@ -983,7 +983,7 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
       }
       // mandou a história (texto longo) em vez de responder SIM: já é um sim — guarda a história e segue para "comprar"
       const palavrasHist = texto.trim().split(/\s+/).filter(Boolean).length;
-      if (cfg.adiantarPara && Number(cfg.maxPalavras) > 0 && palavrasHist > Number(cfg.maxPalavras) && !negou(texto)) {
+      if (cfg.adiantarPara && Number(cfg.maxPalavras) > 0 && palavrasHist > Number(cfg.maxPalavras)) {
         await guardarAdiantado(ctx, c, String(cfg.adiantarPara), texto.trim());
         if (cfg.msgLongo) await enviarTexto(ctx, c, String(cfg.msgLongo));
         return seguir("comprar");
