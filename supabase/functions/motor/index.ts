@@ -5,7 +5,7 @@
 //   POST /motor/evolution   → webhook da Evolution API (?segredo=...)
 //   POST /motor/relogio     → chamado pelo pg_cron a cada poucos segundos (header x-segredo)
 //   GET  /motor/saude       → verificação
-import { guardarAudioRecebido } from "./recebidas.ts";
+import { guardarAudioRecebido, transcreverAudio } from "./recebidas.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import * as M from "./motor.ts";
 import { CAMPOS_CONTATO, criarStore, linhaParaContato } from "./store.ts";
@@ -768,7 +768,8 @@ type Entrada = {
 
 /** Mensagem recebida (Evolution ou API oficial): cria/atualiza o contato e roda o funil. */
 async function processarEntrada(cfg: Record<string, string>, e: Entrada) {
-  const { donoId, telefone, texto } = e;
+  const { donoId, telefone } = e;
+  let texto = e.texto;
   let linha = e.linha;
   const anuncio = e.anuncio;
   const ctx = ctxPara(donoId, false, cfg);
@@ -804,10 +805,14 @@ async function processarEntrada(cfg: Record<string, string>, e: Entrada) {
   }
   const contato = linhaParaContato(linha);
   const { data: msgCliente } = await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto, wa_id: e.waId }).select("id").single();
-  // áudio do cliente: guarda em segundo plano para você ouvir na tela de Conversas
+  // áudio do cliente: guarda para você ouvir em Conversas e transcreve, para o robô entender como se fosse texto
   if (e.audio && msgCliente?.id) {
-    const guardar = guardarAudioRecebido(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.audio.wa_id, midiaOficial: e.audio.midia_oficial ?? null });
-    if (!emSegundoPlano(guardar)) await guardar;
+    const midia = await guardarAudioRecebido(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.audio.wa_id, midiaOficial: e.audio.midia_oficial ?? null });
+    const transcrito = midia ? await transcreverAudio(db, donoId, midia.bytes, midia.mime) : null;
+    if (transcrito) {
+      texto = transcrito;
+      await db.from("mensagens").update({ conteudo: `🎤 ${transcrito}` }).eq("id", msgCliente.id);
+    }
   }
 
   // comprovante de quem recebeu a chave Pix pelo app: a IA lê e o Asaas confirma (copia e cola segue pelo gateway)

@@ -338,9 +338,61 @@ async function guardarAudioRecebido(db2, cfg, d) {
     const { error } = await db2.storage.from("recebidas").upload(caminho, bytes, { contentType: mime, upsert: true });
     if (error) throw new Error(error.message);
     await db2.from("mensagens").update({ tipo: "audio", midia_url: `${PREFIXO_RECEBIDAS}${caminho}` }).eq("id", d.mensagemId);
+    return { bytes, mime };
   } catch (e) {
     console.error(`áudio recebido não foi guardado: ${e.message}`);
+    return null;
   }
+}
+async function transcreverAudio(db2, donoId, bytes, mime) {
+  const arquivo = new Blob([bytes], { type: mime });
+  const nome = `audio.${extensao(mime)}`;
+  const limpar = (t) => {
+    const s = String(t ?? "").replace(/\s+/g, " ").trim();
+    return s.length >= 2 ? s.slice(0, 4e3) : null;
+  };
+  try {
+    const { data: voz } = await db2.from("voz_config").select("apikey").eq("dono_id", donoId).maybeSingle();
+    if (voz?.apikey) {
+      const f = new FormData();
+      f.append("model_id", "scribe_v1");
+      f.append("language_code", "por");
+      f.append("tag_audio_events", "false");
+      f.append("file", arquivo, nome);
+      const r = await fetch("https://api.elevenlabs.io/v1/speech-to-text", { method: "POST", headers: { "xi-api-key": voz.apikey }, body: f, signal: AbortSignal.timeout(25e3) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && limpar(j?.text)) return limpar(j.text);
+      console.error(`transcrição ElevenLabs falhou: ${r.status} ${JSON.stringify(j).slice(0, 200)}`);
+    }
+  } catch (e) {
+    console.error(`transcrição ElevenLabs: ${e.message}`);
+  }
+  try {
+    const { data: ia } = await db2.from("ia_config").select("provedor, modelo, chave").eq("dono_id", donoId).maybeSingle();
+    if (ia?.chave && ia.provedor === "openai") {
+      const f = new FormData();
+      f.append("model", "whisper-1");
+      f.append("language", "pt");
+      f.append("file", arquivo, nome);
+      const r = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { authorization: `Bearer ${ia.chave}` }, body: f, signal: AbortSignal.timeout(25e3) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return limpar(j?.text);
+    } else if (ia?.chave && ia.provedor === "gemini") {
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ia.modelo)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": ia.chave },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data: btoa(bin) } }, { text: "Transcreva este áudio em português, palavra por palavra. Responda só com a transcrição." }] }] }),
+        signal: AbortSignal.timeout(25e3)
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return limpar((j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join(""));
+    }
+  } catch (e) {
+    console.error(`transcrição IA: ${e.message}`);
+  }
+  return null;
 }
 
 // supabase/functions/motor/index.ts
@@ -3577,7 +3629,8 @@ async function evolution(req, cfg) {
   });
 }
 async function processarEntrada(cfg, e) {
-  const { donoId, telefone, texto } = e;
+  const { donoId, telefone } = e;
+  let texto = e.texto;
   let linha = e.linha;
   const anuncio = e.anuncio;
   const ctx = ctxPara(donoId, false, cfg);
@@ -3605,8 +3658,12 @@ async function processarEntrada(cfg, e) {
   const contato = linhaParaContato(linha);
   const { data: msgCliente } = await db.from("mensagens").insert({ dono_id: donoId, contato_id: contato.id, autor: "cliente", tipo: "texto", conteudo: texto, wa_id: e.waId }).select("id").single();
   if (e.audio && msgCliente?.id) {
-    const guardar = guardarAudioRecebido(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.audio.wa_id, midiaOficial: e.audio.midia_oficial ?? null });
-    if (!emSegundoPlano(guardar)) await guardar;
+    const midia = await guardarAudioRecebido(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.audio.wa_id, midiaOficial: e.audio.midia_oficial ?? null });
+    const transcrito = midia ? await transcreverAudio(db, donoId, midia.bytes, midia.mime) : null;
+    if (transcrito) {
+      texto = transcrito;
+      await db.from("mensagens").update({ conteudo: `🎤 ${transcrito}` }).eq("id", msgCliente.id);
+    }
   }
   if (e.comprovante && chaveEnviada(contato)) {
     await db.from("agendamentos").insert({ dono_id: donoId, contato_id: contato.id, tipo: "comprovante", executar_em: (/* @__PURE__ */ new Date()).toISOString(), dados: { ...e.comprovante, tentativa: 0 } });

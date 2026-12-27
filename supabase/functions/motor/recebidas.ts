@@ -29,7 +29,8 @@ function extensao(mime: string) {
   return "ogg";
 }
 
-export async function guardarAudioRecebido(db: SupabaseClient, cfg: Record<string, string>, d: Dados) {
+/** Baixa, guarda no bucket e devolve o áudio (para transcrever). Nunca lança: em falha devolve null. */
+export async function guardarAudioRecebido(db: SupabaseClient, cfg: Record<string, string>, d: Dados): Promise<{ bytes: Uint8Array; mime: string } | null> {
   try {
     let midia: { base64: string; mime: string };
     if (d.midiaOficial) {
@@ -50,7 +51,65 @@ export async function guardarAudioRecebido(db: SupabaseClient, cfg: Record<strin
     const { error } = await db.storage.from("recebidas").upload(caminho, bytes, { contentType: mime, upsert: true });
     if (error) throw new Error(error.message);
     await db.from("mensagens").update({ tipo: "audio", midia_url: `${PREFIXO_RECEBIDAS}${caminho}` }).eq("id", d.mensagemId);
+    return { bytes, mime };
   } catch (e) {
     console.error(`áudio recebido não foi guardado: ${(e as Error).message}`);
+    return null;
   }
+}
+
+/**
+ * Transforma o áudio do cliente em texto, para o robô entender como se ele tivesse digitado.
+ * 1º ElevenLabs (mesma chave da voz clonada) · 2º OpenAI Whisper ou Gemini (chave do Agente de IA).
+ * Devolve null se não houver chave ou se falhar (aí o funil segue como antes: pede para escrever).
+ */
+export async function transcreverAudio(db: SupabaseClient, donoId: string, bytes: Uint8Array, mime: string): Promise<string | null> {
+  const arquivo = new Blob([bytes as BlobPart], { type: mime });
+  const nome = `audio.${extensao(mime)}`;
+  const limpar = (t: unknown) => {
+    const s = String(t ?? "").replace(/\s+/g, " ").trim();
+    return s.length >= 2 ? s.slice(0, 4000) : null;
+  };
+  try {
+    const { data: voz } = await db.from("voz_config").select("apikey").eq("dono_id", donoId).maybeSingle();
+    if (voz?.apikey) {
+      const f = new FormData();
+      f.append("model_id", "scribe_v1");
+      f.append("language_code", "por");
+      f.append("tag_audio_events", "false");
+      f.append("file", arquivo, nome);
+      const r = await fetch("https://api.elevenlabs.io/v1/speech-to-text", { method: "POST", headers: { "xi-api-key": voz.apikey }, body: f, signal: AbortSignal.timeout(25_000) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && limpar(j?.text)) return limpar(j.text);
+      console.error(`transcrição ElevenLabs falhou: ${r.status} ${JSON.stringify(j).slice(0, 200)}`);
+    }
+  } catch (e) {
+    console.error(`transcrição ElevenLabs: ${(e as Error).message}`);
+  }
+  try {
+    const { data: ia } = await db.from("ia_config").select("provedor, modelo, chave").eq("dono_id", donoId).maybeSingle();
+    if (ia?.chave && ia.provedor === "openai") {
+      const f = new FormData();
+      f.append("model", "whisper-1");
+      f.append("language", "pt");
+      f.append("file", arquivo, nome);
+      const r = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { authorization: `Bearer ${ia.chave}` }, body: f, signal: AbortSignal.timeout(25_000) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return limpar(j?.text);
+    } else if (ia?.chave && ia.provedor === "gemini") {
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ia.modelo)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": ia.chave },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data: btoa(bin) } }, { text: "Transcreva este áudio em português, palavra por palavra. Responda só com a transcrição." }] }] }),
+        signal: AbortSignal.timeout(25_000),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return limpar((j.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join(""));
+    }
+  } catch (e) {
+    console.error(`transcrição IA: ${(e as Error).message}`);
+  }
+  return null;
 }
