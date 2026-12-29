@@ -15,7 +15,7 @@ export const MODELO_PADRAO: Record<Provedor, string> = {
 
 const LIMITE_TOKENS = 1500;
 
-function extrairJson(t: string): { resposta?: unknown; concluido?: unknown } | null {
+function extrairJson(t: string, chave?: string): { resposta?: unknown; concluido?: unknown } | null {
   // pega o PRIMEIRO objeto JSON completo (a IA às vezes cola lixo depois, ex.: o histórico da conversa)
   for (let ini = t.indexOf("{"); ini >= 0; ini = t.indexOf("{", ini + 1)) {
     let nivel = 0, emTexto = false, escape = false;
@@ -32,13 +32,13 @@ function extrairJson(t: string): { resposta?: unknown; concluido?: unknown } | n
       else if (ch === "}" && --nivel === 0) {
         try {
           const j = JSON.parse(t.slice(ini, i + 1));
-          if (j && typeof j === "object" && "resposta" in j) return j;
+          if (j && typeof j === "object" && !Array.isArray(j) && (!chave || chave in j)) return j;
         } catch { /* tenta o próximo */ }
         break;
       }
     }
   }
-  const m = t.match(/"resposta"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  const m = chave === "resposta" ? t.match(/"resposta"\s*:\s*"((?:[^"\\]|\\.)*)"/) : null;
   if (m) {
     try { return { resposta: JSON.parse(`"${m[1]}"`) }; } catch { /* segue */ }
   }
@@ -225,7 +225,7 @@ export async function responderIA(db: SupabaseClient, donoId: string, c: Contato
       tokens_cache_escrita: r.cacheEscrita,
       simulacao: c.simulacao,
     });
-    const j = extrairJson(r.texto);
+    const j = extrairJson(r.texto, "resposta");
     let resposta = String(j?.resposta ?? (j ? "" : r.texto)).trim();
     // corta qualquer resto de JSON/histórico que tenha vindo colado na resposta
     const corte = /"(role|content|concluido)"\s*:/.test(resposta) ? resposta.search(/\n\s*[\[{]/) : -1;
@@ -327,7 +327,7 @@ export async function lerComprovante(db: SupabaseClient, donoId: string, contato
       saida = j.usage?.completion_tokens ?? 0;
     }
     await db.from("ia_uso").insert({ dono_id: donoId, contato_id: contatoId, provedor: cfg.provedor, modelo: cfg.modelo, tokens_entrada: entrada, tokens_saida: saida, simulacao: false });
-    const j = extrairJson(texto) as unknown as Partial<LeituraComprovante> | null;
+    const j = extrairJson(texto, "e_comprovante_pix") as unknown as Partial<LeituraComprovante> | null;
     if (!j) return { erro: "a IA não conseguiu ler o comprovante" };
     return {
       e_comprovante_pix: j.e_comprovante_pix === true,

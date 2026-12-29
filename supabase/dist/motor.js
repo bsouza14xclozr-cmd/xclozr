@@ -2473,7 +2473,7 @@ var MODELO_PADRAO = {
   gemini: "gemini-flash-latest"
 };
 var LIMITE_TOKENS = 1500;
-function extrairJson(t) {
+function extrairJson(t, chave) {
   for (let ini = t.indexOf("{"); ini >= 0; ini = t.indexOf("{", ini + 1)) {
     let nivel = 0, emTexto = false, escape = false;
     for (let i = ini; i < t.length; i++) {
@@ -2489,14 +2489,14 @@ function extrairJson(t) {
       else if (ch === "}" && --nivel === 0) {
         try {
           const j = JSON.parse(t.slice(ini, i + 1));
-          if (j && typeof j === "object" && "resposta" in j) return j;
+          if (j && typeof j === "object" && !Array.isArray(j) && (!chave || chave in j)) return j;
         } catch {
         }
         break;
       }
     }
   }
-  const m = t.match(/"resposta"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  const m = chave === "resposta" ? t.match(/"resposta"\s*:\s*"((?:[^"\\]|\\.)*)"/) : null;
   if (m) {
     try {
       return { resposta: JSON.parse(`"${m[1]}"`) };
@@ -2654,7 +2654,7 @@ async function responderIA(db2, donoId, c, bloco) {
       tokens_cache_escrita: r.cacheEscrita,
       simulacao: c.simulacao
     });
-    const j = extrairJson(r.texto);
+    const j = extrairJson(r.texto, "resposta");
     let resposta = String(j?.resposta ?? (j ? "" : r.texto)).trim();
     const corte = /"(role|content|concluido)"\s*:/.test(resposta) ? resposta.search(/\n\s*[\[{]/) : -1;
     if (corte > 0) resposta = resposta.slice(0, corte).trim();
@@ -2734,7 +2734,7 @@ async function lerComprovante(db2, donoId, contatoId, base64, mime) {
       saida = j2.usage?.completion_tokens ?? 0;
     }
     await db2.from("ia_uso").insert({ dono_id: donoId, contato_id: contatoId, provedor: cfg.provedor, modelo: cfg.modelo, tokens_entrada: entrada, tokens_saida: saida, simulacao: false });
-    const j = extrairJson(texto);
+    const j = extrairJson(texto, "e_comprovante_pix");
     if (!j) return { erro: "a IA não conseguiu ler o comprovante" };
     return {
       e_comprovante_pix: j.e_comprovante_pix === true,
