@@ -227,6 +227,8 @@ function dadosDaMusica(campos: Record<string, string>, n: 1 | 2) {
     historia: limpa(campos[`${p}historia`]),
     letra_propria: String(campos[`${p}letra_propria`] ?? "").trim().slice(0, 2900),
     estilo_suno: String(campos[`${p}estilo_suno`] ?? "").trim().slice(0, 900),
+    // áudio que o próprio cliente cantou (caminho "recebidas:..."): o Suno grava seguindo essa melodia
+    cover: String(campos[`${p}cover`] ?? "").trim(),
   };
 }
 
@@ -474,7 +476,19 @@ async function enviarParaApi(cfg: Cfg, p: { id: string; dono_id: string; telefon
   };
   if (/femin|mulher/.test(voz)) corpo.vocalGender = "f";
   else if (/mascul|homem/.test(voz)) corpo.vocalGender = "m";
-  const r = await fetch(`${SUNOAPI}/generate`, {
+  let rota = "generate";
+  if (p.dados?.cover?.startsWith("recebidas:")) {
+    // grava em cima do áudio do cliente (mantém a melodia dele, com banda e voz de estúdio)
+    const { data: assinado } = await db.storage.from("recebidas").createSignedUrl(p.dados.cover.slice("recebidas:".length), 2 * 86400);
+    if (assinado?.signedUrl) {
+      rota = "generate/upload-cover";
+      corpo.uploadUrl = assinado.signedUrl;
+      corpo.audioWeight = 0.75;
+      corpo.styleWeight = 0.65;
+      delete corpo.customMode;
+    }
+  }
+  const r = await fetch(`${SUNOAPI}/${rota}`, {
     method: "POST",
     headers: { authorization: `Bearer ${cfg.sunoapi_key}`, "content-type": "application/json" },
     body: JSON.stringify(corpo),
