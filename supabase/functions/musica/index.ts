@@ -295,6 +295,12 @@ async function criarPedido(req: Request, comoPrevia = false) {
   const qtd = previa ? 2 : /2/.test(String(corpo.qtd ?? campos.qtd ?? "")) ? 2 : 1;
   const refazer = previa && (corpo.refazer === true || corpo.refazer === "1" || corpo.refazer === "true");
   if (refazer) {
+    // limite: no máximo 2 prévias novas por cliente (depois disso é com você no Conversas)
+    const { count: refeitas } = await db.from("musica_pedidos").select("id", { count: "exact", head: true }).eq("contato_id", contato.id).like("erro", "substituída: o cliente pediu outra versão%");
+    if ((refeitas ?? 0) >= 2) {
+      await avisarDono(contato.dono_id, `💬 ${contato.telefone} não gostou da prévia de novo (já foram 2 novas). Responda em Conversas.`);
+      return json({ ok: false, erro: "limite de prévias novas" }, 429);
+    }
     // "não gostei": a prévia anterior sai de cena (não pode ser entregue por engano depois do Pix)
     await db.from("musica_pedidos").update({ status: "erro", erro: "substituída: o cliente pediu outra versão", atualizado_em: new Date().toISOString() }).eq("contato_id", contato.id).eq("status", "previa");
   } else if (!corpo.__ajuste) {
@@ -311,7 +317,11 @@ async function criarPedido(req: Request, comoPrevia = false) {
   if (previa) {
     dados.previa = "1";
     dados.depois = String(corpo.depois ?? "").trim();
-    if (refazer) dados.ajuste = limpa(campos.m1_ajuste);
+    if (refazer) {
+      dados.ajuste = limpa(campos.m1_ajuste);
+      // o pedido já foi usado nesta prévia: não refaz de novo quando pagar
+      await db.from("contatos").update({ campos: { ...campos, m1_ajuste: "" } }).eq("id", contato.id);
+    }
   }
   const { data: ped, error } = await db
     .from("musica_pedidos")

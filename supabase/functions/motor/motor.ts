@@ -1348,10 +1348,54 @@ async function mensagemPosVenda(ctx: Ctx, c: Contato, texto: string) {
   await avisarSemResposta(ctx, c, texto, "já comprou e mandou mensagem depois da entrega");
 }
 
+const NAO_GOSTOU = /n[aã]o\s+(gostei|curti|amei|ficou\s+(bo[am]|legal|bonit[ao])|era\s+(isso|assim)|é\s+(isso|o\s+que)|combin)|ficou\s+(ruim|feio|estranh)|n[aã]o\s+me\s+agradou|detestei|odiei|horr[ií]vel|n[aã]o\s+parece|muda(r)?\s+(o\s+)?(estilo|ritmo|voz)|outra\s+(vers[aã]o|pr[eé]via|m[uú]sica)|refaz|fazer\s+de\s+novo/i;
+const MAX_REFAZER = 2;
+
+/** Cliente ouviu a prévia e não gostou: pergunta o que quer diferente e gera outra prévia (até 2 vezes). */
+async function naoGostouDaPrevia(ctx: Ctx, c: Contato, funil: Funil, texto: string): Promise<boolean> {
+  const t = texto.trim();
+  if (!c.campos.musica_previa || /^\[/.test(t)) return false;
+  const esperando = c.campos.__refazer_pedir === "1";
+  if (!esperando && !NAO_GOSTOU.test(t)) return false;
+  const feitos = Number(c.campos.__refazer_qtd ?? 0);
+  if (feitos >= MAX_REFAZER) {
+    if (esperando) await patch(ctx, c, { campos: { ...c.campos, __refazer_pedir: "" } });
+    await enviarTexto(ctx, c, "Entendi! 🙏 Vou ver pessoalmente o que dá pra ajustar e já te respondo aqui 💛");
+    await avisarSemResposta(ctx, c, t, "não gostou da prévia e já foram feitas outras 2");
+    return true;
+  }
+  const palavrasT = t.split(/\s+/).filter(Boolean).length;
+  // só disse "não gostei": pergunta o que mudar antes de gastar outra geração
+  if (!esperando && palavrasT < 7) {
+    await patch(ctx, c, { campos: { ...c.campos, __refazer_pedir: "1" } });
+    await enviarTexto(ctx, c, "Poxa, obrigado por falar! 🙏 Me conta o que você quer diferente: o ritmo, a voz, ou alguma parte da história que faltou? Aí eu faço *outra prévia* pra você 💛");
+    return true;
+  }
+  if (esperando && palavrasT < 2) return false;
+  const no = funil.grafo.nodes.find((n) => /acao=previa/.test(String(n.data.config?.url ?? "")));
+  if (!no) return false;
+  let depois = "";
+  try { depois = String(JSON.parse(String(no.data.config?.corpo ?? "{}")).depois ?? ""); } catch (_) { /* sem continuação */ }
+  await patch(ctx, c, { campos: { ...c.campos, __refazer_pedir: "", __refazer_qtd: String(feitos + 1), m1_ajuste: t.slice(0, 1500) } });
+  await enviarTexto(ctx, c, "Perfeito, anotei! ✍️ Já estou fazendo outra prévia do jeitinho que você pediu. Em poucos minutos chega aqui 🎶");
+  try {
+    const r = await fetch(preencher(String(no.data.config?.url), c), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ telefone: c.telefone, depois, refazer: true }),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  } catch (e) {
+    await ctx.store.avisarDono(c, `⚠️ Não consegui gerar a nova prévia de ${c.nome ?? c.telefone}: ${(e as Error).message}`);
+  }
+  return true;
+}
+
 async function duvidaComPixAberto(ctx: Ctx, c: Contato, funil: Funil, texto: string) {
   if (ehReacao(texto)) return;
   const cfgObj = funil.grafo.nodes.find((n) => n.data.tipo === "objecoes")?.data.config ?? {};
   if (await combinarDepois(ctx, c, funil, texto, cfgObj)) return;
+  if (await naoGostouDaPrevia(ctx, c, funil, texto)) return;
   await guardarAjusteMusica(ctx, c, texto);
   const usos = Number(c.campos.__ia_pix ?? 0);
   if (usos >= 6) {
