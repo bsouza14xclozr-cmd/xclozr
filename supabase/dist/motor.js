@@ -2470,14 +2470,39 @@ var MODELO_PADRAO = {
 };
 var LIMITE_TOKENS = 1500;
 function extrairJson(t) {
-  const ini = t.indexOf("{");
-  const fim = t.lastIndexOf("}");
-  if (ini < 0 || fim <= ini) return null;
-  try {
-    return JSON.parse(t.slice(ini, fim + 1));
-  } catch {
-    return null;
+  for (let ini = t.indexOf("{"); ini >= 0; ini = t.indexOf("{", ini + 1)) {
+    let nivel = 0, emTexto = false, escape = false;
+    for (let i = ini; i < t.length; i++) {
+      const ch = t[i];
+      if (emTexto) {
+        if (escape) escape = false;
+        else if (ch === "\\") escape = true;
+        else if (ch === '"') emTexto = false;
+        continue;
+      }
+      if (ch === '"') emTexto = true;
+      else if (ch === "{") nivel++;
+      else if (ch === "}" && --nivel === 0) {
+        try {
+          const j = JSON.parse(t.slice(ini, i + 1));
+          if (j && typeof j === "object" && "resposta" in j) return j;
+        } catch {
+        }
+        break;
+      }
+    }
   }
+  const m = t.match(/"resposta"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  if (m) {
+    try {
+      return { resposta: JSON.parse(`"${m[1]}"`) };
+    } catch {
+    }
+  }
+  return null;
+}
+function pareceBastidor(t) {
+  return /"role"\s*:|"content"\s*:|"concluido"\s*:|^\s*[\[{]/m.test(t);
 }
 async function chamar2(cfg, sis, msgs) {
   const { fixo, variavel = "" } = typeof sis === "string" ? { fixo: sis } : sis;
@@ -2626,8 +2651,10 @@ async function responderIA(db2, donoId, c, bloco) {
       simulacao: c.simulacao
     });
     const j = extrairJson(r.texto);
-    const resposta = String(j?.resposta ?? (j ? "" : r.texto)).trim();
-    if (!resposta) return { erro: "A IA respondeu vazio." };
+    let resposta = String(j?.resposta ?? (j ? "" : r.texto)).trim();
+    const corte = /"(role|content|concluido)"\s*:/.test(resposta) ? resposta.search(/\n\s*[\[{]/) : -1;
+    if (corte > 0) resposta = resposta.slice(0, corte).trim();
+    if (!resposta || pareceBastidor(resposta)) return { erro: "A IA respondeu fora do formato." };
     return { resposta: resposta.slice(0, 3e3), concluido: j?.concluido === true || j?.concluido === "true" };
   } catch (e) {
     return { erro: `Falha na IA (${cfg.provedor}): ${e.message}`.slice(0, 300) };

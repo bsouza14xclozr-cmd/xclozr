@@ -16,14 +16,38 @@ export const MODELO_PADRAO: Record<Provedor, string> = {
 const LIMITE_TOKENS = 1500;
 
 function extrairJson(t: string): { resposta?: unknown; concluido?: unknown } | null {
-  const ini = t.indexOf("{");
-  const fim = t.lastIndexOf("}");
-  if (ini < 0 || fim <= ini) return null;
-  try {
-    return JSON.parse(t.slice(ini, fim + 1));
-  } catch {
-    return null;
+  // pega o PRIMEIRO objeto JSON completo (a IA às vezes cola lixo depois, ex.: o histórico da conversa)
+  for (let ini = t.indexOf("{"); ini >= 0; ini = t.indexOf("{", ini + 1)) {
+    let nivel = 0, emTexto = false, escape = false;
+    for (let i = ini; i < t.length; i++) {
+      const ch = t[i];
+      if (emTexto) {
+        if (escape) escape = false;
+        else if (ch === "\\") escape = true;
+        else if (ch === '"') emTexto = false;
+        continue;
+      }
+      if (ch === '"') emTexto = true;
+      else if (ch === "{") nivel++;
+      else if (ch === "}" && --nivel === 0) {
+        try {
+          const j = JSON.parse(t.slice(ini, i + 1));
+          if (j && typeof j === "object" && "resposta" in j) return j;
+        } catch { /* tenta o próximo */ }
+        break;
+      }
+    }
   }
+  const m = t.match(/"resposta"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  if (m) {
+    try { return { resposta: JSON.parse(`"${m[1]}"`) }; } catch { /* segue */ }
+  }
+  return null;
+}
+
+/** Texto cru da IA que parece JSON/bastidor nunca vai para o cliente. */
+function pareceBastidor(t: string) {
+  return /"role"\s*:|"content"\s*:|"concluido"\s*:|^\s*[\[{]/m.test(t);
 }
 
 /**
@@ -202,8 +226,11 @@ export async function responderIA(db: SupabaseClient, donoId: string, c: Contato
       simulacao: c.simulacao,
     });
     const j = extrairJson(r.texto);
-    const resposta = String(j?.resposta ?? (j ? "" : r.texto)).trim();
-    if (!resposta) return { erro: "A IA respondeu vazio." };
+    let resposta = String(j?.resposta ?? (j ? "" : r.texto)).trim();
+    // corta qualquer resto de JSON/histórico que tenha vindo colado na resposta
+    const corte = /"(role|content|concluido)"\s*:/.test(resposta) ? resposta.search(/\n\s*[\[{]/) : -1;
+    if (corte > 0) resposta = resposta.slice(0, corte).trim();
+    if (!resposta || pareceBastidor(resposta)) return { erro: "A IA respondeu fora do formato." };
     return { resposta: resposta.slice(0, 3000), concluido: j?.concluido === true || j?.concluido === "true" };
   } catch (e) {
     return { erro: `Falha na IA (${cfg.provedor}): ${(e as Error).message}`.slice(0, 300) };
