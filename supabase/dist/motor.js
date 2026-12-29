@@ -1014,6 +1014,7 @@ async function receberMensagem(ctx, c, funilPadrao, texto, op = {}) {
   const ag = c.aguardando;
   if (!ag) {
     if (c.pix_ativo && !op.atrasada) await duvidaComPixAberto(ctx, c, funil, texto);
+    else if (!c.pix_ativo && !op.atrasada) await mensagemPosVenda(ctx, c, texto);
     return;
   }
   const n = no(funil, ag.bloco);
@@ -1043,6 +1044,10 @@ async function receberMensagem(ctx, c, funilPadrao, texto, op = {}) {
       if (tipo === "texto" && /^\[(áudio|imagem|figurinha|arquivo)\]$/.test(t)) {
         if (!op.atrasada)
           await enviarTexto(ctx, c, t === "[áudio]" ? "Ops, por aqui eu não consigo ouvir áudio 😅 Pode me escrever? Nem que seja curtinho 🙏" : "Pode me responder escrevendo, por favor? 🙏");
+        return;
+      }
+      if (/(^|_)(para|nome)$/i.test(String(cfg.salvarEm ?? "")) && /^(sim|s|n[aã]o|ok|quero|pode|claro|isso|bora|vamos|oi|ol[aá])\b[\s!.,🙏❤️😊🥹]*$/i.test(t)) {
+        await repetir("Me diz o *nome* da pessoa que vai receber a música, por favor 😊");
         return;
       }
       const palavrasT = t.split(/\s+/).filter(Boolean).length;
@@ -1410,12 +1415,42 @@ ${retomar}`, opcoes);
   else if (retomar.trim()) await enviarTexto(ctx, c, `Pra gente continuar 👇
 ${retomar}`);
 }
+async function guardarAjusteMusica(ctx, c, texto) {
+  const t = texto.trim();
+  if (!c.campos.musica_previa || /^\[/.test(t) || t.split(/\s+/).filter(Boolean).length < 6) return;
+  const antes = String(c.campos.m1_ajuste ?? "");
+  if (antes.includes(t)) return;
+  await patch(ctx, c, { campos: { ...c.campos, m1_ajuste: `${antes}${antes ? "\n" : ""}${t}`.slice(-3e3) } });
+}
+async function avisarSemResposta(ctx, c, texto, onde) {
+  const ultimo = Number(c.campos.__aviso_sem_resp ?? 0);
+  if (Date.now() - ultimo < 20 * 6e4) return;
+  await patch(ctx, c, { campos: { ...c.campos, __aviso_sem_resp: String(Date.now()) } });
+  await ctx.store.avisarDono(c, `💬 ${c.nome ?? c.telefone} precisa de você (${onde}): “${texto.slice(0, 300)}”. Responda em Conversas.`);
+}
+async function mensagemPosVenda(ctx, c, texto) {
+  if (ehReacao(texto)) return;
+  const hoje = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  if (c.campos.__pos_venda_dia !== hoje && !/^\[(figurinha)\]$/.test(texto.trim())) {
+    await patch(ctx, c, { campos: { ...c.campos, __pos_venda_dia: hoje } });
+    await enviarTexto(ctx, c, "Recebi sua mensagem! 💛 Já vou ver isso pessoalmente e te respondo aqui rapidinho 🙏");
+  }
+  await avisarSemResposta(ctx, c, texto, "já comprou e mandou mensagem depois da entrega");
+}
 async function duvidaComPixAberto(ctx, c, funil, texto) {
   if (ehReacao(texto)) return;
   const cfgObj = funil.grafo.nodes.find((n) => n.data.tipo === "objecoes")?.data.config ?? {};
   if (await combinarDepois(ctx, c, funil, texto, cfgObj)) return;
+  await guardarAjusteMusica(ctx, c, texto);
   const usos = Number(c.campos.__ia_pix ?? 0);
-  if (usos >= 6) return;
+  if (usos >= 6) {
+    if (!c.campos.__ia_pix_aviso) {
+      await patch(ctx, c, { campos: { ...c.campos, __ia_pix_aviso: "1" } });
+      await enviarTexto(ctx, c, "Recebi tudinho! 🙏 Vou ver isso pessoalmente e já te respondo aqui 💛");
+    }
+    await avisarSemResposta(ctx, c, texto, "com Pix aberto (a IA já respondeu 6 vezes)");
+    return;
+  }
   await patch(ctx, c, { campos: { ...c.campos, __ia_pix: String(usos + 1) } });
   const obj = funil.grafo.nodes.find((n) => n.data.tipo === "objecoes")?.data.config ?? {};
   const resposta = (obj.objecoes ?? []).find((o) => contemAlguma(texto, palavras(o.palavras)))?.resposta;

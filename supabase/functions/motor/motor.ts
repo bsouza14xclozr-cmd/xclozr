@@ -847,6 +847,8 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
   if (!ag) {
     // aguardando o pagamento do Pix: responde a dúvida em vez de ficar mudo
     if (c.pix_ativo && !op.atrasada) await duvidaComPixAberto(ctx, c, funil, texto);
+    // já comprou e o funil acabou: ninguém pode ficar sem resposta (pedido de ajuste, outra música, reclamação)
+    else if (!c.pix_ativo && !op.atrasada) await mensagemPosVenda(ctx, c, texto);
     return;
   }
   const n = no(funil, ag.bloco);
@@ -884,6 +886,11 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
       if (tipo === "texto" && /^\[(áudio|imagem|figurinha|arquivo)\]$/.test(t)) {
         if (!op.atrasada)
           await enviarTexto(ctx, c, t === "[áudio]" ? "Ops, por aqui eu não consigo ouvir áudio 😅 Pode me escrever? Nem que seja curtinho 🙏" : "Pode me responder escrevendo, por favor? 🙏");
+        return;
+      }
+      // pergunta de nome (ex.: "para quem é a música?") respondida com "sim"/"ok": não é nome, pergunta de novo
+      if (/(^|_)(para|nome)$/i.test(String(cfg.salvarEm ?? "")) && /^(sim|s|n[aã]o|ok|quero|pode|claro|isso|bora|vamos|oi|ol[aá])\b[\s!.,🙏❤️😊🥹]*$/i.test(t)) {
+        await repetir("Me diz o *nome* da pessoa que vai receber a música, por favor 😊");
         return;
       }
       const palavrasT = t.split(/\s+/).filter(Boolean).length;
@@ -1313,12 +1320,49 @@ async function responderDuvidaNoMeio(ctx: Ctx, c: Contato, funil: Funil, texto: 
   else if (retomar.trim()) await enviarTexto(ctx, c, `Pra gente continuar 👇\n${retomar}`);
 }
 
+/** Pedido de detalhe/mudança na música depois da prévia: guarda para refazer a letra quando pagar. */
+async function guardarAjusteMusica(ctx: Ctx, c: Contato, texto: string) {
+  const t = texto.trim();
+  if (!c.campos.musica_previa || /^\[/.test(t) || t.split(/\s+/).filter(Boolean).length < 6) return;
+  const antes = String(c.campos.m1_ajuste ?? "");
+  if (antes.includes(t)) return;
+  await patch(ctx, c, { campos: { ...c.campos, m1_ajuste: `${antes}${antes ? "\n" : ""}${t}`.slice(-3000) } });
+}
+
+/** Avisa você (no máximo a cada 20 min por cliente) que alguém falou e o robô não tem como responder sozinho. */
+async function avisarSemResposta(ctx: Ctx, c: Contato, texto: string, onde: string) {
+  const ultimo = Number(c.campos.__aviso_sem_resp ?? 0);
+  if (Date.now() - ultimo < 20 * 60_000) return;
+  await patch(ctx, c, { campos: { ...c.campos, __aviso_sem_resp: String(Date.now()) } });
+  await ctx.store.avisarDono(c, `💬 ${c.nome ?? c.telefone} precisa de você (${onde}): “${texto.slice(0, 300)}”. Responda em Conversas.`);
+}
+
+/** Cliente que já comprou voltou a falar. */
+async function mensagemPosVenda(ctx: Ctx, c: Contato, texto: string) {
+  if (ehReacao(texto)) return;
+  const hoje = new Date().toISOString().slice(0, 10);
+  if (c.campos.__pos_venda_dia !== hoje && !/^\[(figurinha)\]$/.test(texto.trim())) {
+    await patch(ctx, c, { campos: { ...c.campos, __pos_venda_dia: hoje } });
+    await enviarTexto(ctx, c, "Recebi sua mensagem! 💛 Já vou ver isso pessoalmente e te respondo aqui rapidinho 🙏");
+  }
+  await avisarSemResposta(ctx, c, texto, "já comprou e mandou mensagem depois da entrega");
+}
+
 async function duvidaComPixAberto(ctx: Ctx, c: Contato, funil: Funil, texto: string) {
   if (ehReacao(texto)) return;
   const cfgObj = funil.grafo.nodes.find((n) => n.data.tipo === "objecoes")?.data.config ?? {};
   if (await combinarDepois(ctx, c, funil, texto, cfgObj)) return;
+  await guardarAjusteMusica(ctx, c, texto);
   const usos = Number(c.campos.__ia_pix ?? 0);
-  if (usos >= 6) return; // não vira bate-papo infinito: daí em diante é com você no Conversas
+  if (usos >= 6) {
+    // não vira bate-papo infinito, mas também não some: responde uma vez e chama você
+    if (!c.campos.__ia_pix_aviso) {
+      await patch(ctx, c, { campos: { ...c.campos, __ia_pix_aviso: "1" } });
+      await enviarTexto(ctx, c, "Recebi tudinho! 🙏 Vou ver isso pessoalmente e já te respondo aqui 💛");
+    }
+    await avisarSemResposta(ctx, c, texto, "com Pix aberto (a IA já respondeu 6 vezes)");
+    return;
+  }
   await patch(ctx, c, { campos: { ...c.campos, __ia_pix: String(usos + 1) } });
   const obj = funil.grafo.nodes.find((n) => n.data.tipo === "objecoes")?.data.config ?? {};
   const resposta = ((obj.objecoes ?? []) as { palavras: string; resposta: string }[]).find((o) => contemAlguma(texto, palavras(o.palavras)))?.resposta;

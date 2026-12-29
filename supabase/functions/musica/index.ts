@@ -115,7 +115,8 @@ async function escreverLetra(donoId: string, dados: Record<string, string>) {
     `Estilo/ritmo desejado: ${dados.estilo || "o que combinar com a ocasião"}`,
     `Voz: ${dados.voz || "o que combinar com o estilo"}`,
     `História e detalhes contados pelo cliente: ${dados.historia || "(sem detalhes)"}`,
-    ...(dados.ajuste ? [`O cliente ouviu uma primeira versão e NÃO gostou. O que ele quer diferente (siga isto com prioridade, inclusive no estilo): ${dados.ajuste}`] : []),
+    ...(dados.ajuste && dados.ajuste_tipo === "detalhes" ? [`O cliente ouviu uma prévia e pediu para INCLUIR/MUDAR isto na letra (obrigatório, deixe bem claro na letra): ${dados.ajuste}`] : []),
+    ...(dados.ajuste && dados.ajuste_tipo !== "detalhes" ? [`O cliente ouviu uma primeira versão e NÃO gostou. O que ele quer diferente (siga isto com prioridade, inclusive no estilo): ${dados.ajuste}`] : []),
   ].join("\n");
   let ultimoErro = "";
   for (let i = 0; i < 2; i++) {
@@ -227,6 +228,24 @@ function dadosDaMusica(campos: Record<string, string>, n: 1 | 2) {
   };
 }
 
+/** Das mensagens que o cliente mandou depois da prévia, separa o que é pedido de mudança na letra (ignora perguntas e elogios). */
+async function ajusteValido(donoId: string, textos: string, pedido: Record<string, any>): Promise<string> {
+  if (!textos || textos.length < 15) return "";
+  const { data } = await db.from("ia_config").select("provedor, modelo, chave, endereco").eq("dono_id", donoId).maybeSingle();
+  if (!data) return textos;
+  try {
+    const r = await chamarIA(
+      data as ConfigIA,
+      'Você analisa mensagens de um cliente que ouviu a prévia de uma música personalizada. Responda SÓ um JSON {"mudar": true|false, "pedido": "..."}. mudar=true apenas se ele pediu para incluir ou mudar algo na letra/estilo (ex.: "coloca que ela é coroinha", "queria que falasse dos 20 anos"). Perguntas (preço, prazo, como pagar), elogios e conversa não contam. Em "pedido", resuma em 1-3 frases exatamente o que ele quer incluir/mudar.',
+      `Música atual: "${pedido.titulo ?? ""}"\nMensagens do cliente depois da prévia:\n${textos}`,
+    );
+    const j = extrairJson(r);
+    return j?.mudar ? String(j.pedido || textos).slice(0, 1500) : "";
+  } catch {
+    return textos;
+  }
+}
+
 async function criarPedido(req: Request, comoPrevia = false) {
   const corpo = await req.json().catch(() => ({}));
   if (comoPrevia) corpo.previa = true;
@@ -257,7 +276,20 @@ async function criarPedido(req: Request, comoPrevia = false) {
       .order("criado_em", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (comPrevia) return json(await entregarCompleta(await config(), comPrevia, contato.id, campos, corpo.qtd));
+    if (comPrevia) {
+      // depois da prévia o cliente pediu detalhes ("coloca que ela é coroinha"): refaz com o pedido em vez de entregar a antiga
+      const ajuste = await ajusteValido(contato.dono_id, limpa(campos.m1_ajuste), comPrevia);
+      if (!ajuste) return json(await entregarCompleta(await config(), comPrevia, contato.id, campos, corpo.qtd));
+      await db.from("musica_pedidos").update({ status: "erro", erro: "substituída: o cliente pediu ajustes depois da prévia", atualizado_em: new Date().toISOString() }).eq("id", comPrevia.id);
+      const novos = { ...campos, m1_ajuste: "" };
+      await db.from("contatos").update({ campos: novos }).eq("id", contato.id);
+      corpo.__ajuste = ajuste;
+      const aviso = { tipo: "texto" as const, texto: "✍️ Estou colocando na sua música o que você me pediu! Ela fica pronta em alguns minutinhos e chega aqui 💛" };
+      try {
+        await enviar(await config(), contato.numero_id, contato.telefone, aviso);
+        await registrar(contato.dono_id, contato.id, aviso);
+      } catch (_) { /* segue: a música chega do mesmo jeito */ }
+    }
   }
 
   const qtd = previa ? 2 : /2/.test(String(corpo.qtd ?? campos.qtd ?? "")) ? 2 : 1;
@@ -265,13 +297,17 @@ async function criarPedido(req: Request, comoPrevia = false) {
   if (refazer) {
     // "não gostei": a prévia anterior sai de cena (não pode ser entregue por engano depois do Pix)
     await db.from("musica_pedidos").update({ status: "erro", erro: "substituída: o cliente pediu outra versão", atualizado_em: new Date().toISOString() }).eq("contato_id", contato.id).eq("status", "previa");
-  } else {
+  } else if (!corpo.__ajuste) {
     const janela = new Date(Date.now() - (previa ? 30 : 10) * 60_000).toISOString();
     const { data: recentes } = await db.from("musica_pedidos").select("id").eq("contato_id", contato.id).gte("criado_em", janela);
     if ((recentes ?? []).length) return json({ ok: true, repetido: true });
   }
 
   const dados: Record<string, string> = { ...dadosDaMusica(campos, 1), qtd: String(qtd) };
+  if (corpo.__ajuste) {
+    dados.ajuste = String(corpo.__ajuste);
+    dados.ajuste_tipo = "detalhes";
+  }
   if (previa) {
     dados.previa = "1";
     dados.depois = String(corpo.depois ?? "").trim();
