@@ -597,6 +597,7 @@ async function executarDesde(ctx, c, funilInicial, blocoId, ultimaMensagem) {
     const r = await executarBloco(ctx, c, funil, n, ultimaMensagem);
     if ("espera" in r) {
       await patch(ctx, c, { aguardando: r.espera });
+      await usarPendentes(ctx, c, funil, n, r.espera);
       return;
     }
     if ("parar" in r) {
@@ -1016,6 +1017,10 @@ async function receberMensagem(ctx, c, funilPadrao, texto, op = {}) {
   const funil = await ctx.store.funil(c.funil_id);
   if (!funil) return;
   const ag = c.aguardando;
+  if (op.atrasada && !c.pix_ativo && !c.finalizado && (!ag || ag.tipo === "esperar" && !ag.cancelaSeResponder)) {
+    await guardarPendente(ctx, c, texto);
+    return;
+  }
   if (!ag) {
     if (c.pix_ativo && !op.atrasada) await duvidaComPixAberto(ctx, c, funil, texto);
     else if (!c.pix_ativo && !op.atrasada) await mensagemPosVenda(ctx, c, texto);
@@ -1060,15 +1065,17 @@ async function receberMensagem(ctx, c, funilPadrao, texto, op = {}) {
         if (longo && cfg.adiantarPara) await guardarAdiantado(ctx, c, String(cfg.adiantarPara), t);
         return;
       }
-      if (longo) {
+      if (longo && !ag.longos) {
         if (cfg.adiantarPara) {
           await guardarAdiantado(ctx, c, String(cfg.adiantarPara), t);
           await enviarTexto(ctx, c, `Anotei isso pra usar na música 📝
 Agora me diz só: ${preencher(String(cfg.texto ?? ""), c)}`);
         } else await enviarTexto(ctx, c, `Me responde só isso, bem curtinho 🙏
 ${preencher(String(cfg.texto ?? ""), c)}`);
+        await patch(ctx, c, { aguardando: { ...ag, longos: 1 } });
         return;
       }
+      if (longo && cfg.adiantarPara) await guardarAdiantado(ctx, c, String(cfg.adiantarPara), t);
       if (tipo === "texto" && !op.atrasada && ehReacao(t) && !ag.reacoes) {
         await enviarTexto(ctx, c, preencher(String(cfg.texto ?? ""), c));
         await patch(ctx, c, { aguardando: { ...ag, reacoes: 1 } });
@@ -1082,7 +1089,8 @@ ${preencher(String(cfg.texto ?? ""), c)}`);
         if (cfg.salvarEm) {
           const chave = String(cfg.salvarEm);
           const antes = c.campos[`__adiantado_${chave}`] ? String(c.campos[chave] ?? "").trim() : "";
-          const valor = juntarTexto(antes, t);
+          const resposta = /(^|_)(para|nome)$/i.test(chave) ? limparNome(t) : t;
+          const valor = juntarTexto(antes, resposta);
           const campos = { ...c.campos, [chave]: valor };
           delete campos[`__adiantado_${chave}`];
           const extra = { campos };
@@ -1180,6 +1188,12 @@ ${lista}`);
     }
     case "esperar":
       if (ag.cancelaSeResponder) return seguir("seguir");
+      if (ehReacao(texto)) return;
+      if ((/\?/.test(texto) || ehDuvidaNoMeio(texto)) && Number(c.campos.__duvidas ?? 0) < 6) {
+        await responderDuvidaNoMeio(ctx, c, funil, texto, "");
+        return;
+      }
+      await guardarPendente(ctx, c, texto);
       return;
     case "ia": {
       if (!ctx.ia) return seguir("limite");
@@ -1359,6 +1373,51 @@ async function combinarDepois(ctx, c, funil, texto, cfg) {
   await enviarTexto(ctx, c, preencher(msg.replace("{, nome}", c.nome ? `, ${c.nome.split(" ")[0]}` : ""), c));
   await ctx.store.agendar(c, "lembrete_amanha", quando, { funil_id: funil.id, msg: cfg.msgLembreteAmanha ?? null });
   return true;
+}
+function limparNome(t) {
+  let s = t.trim().replace(/[.!…]+$/, "").trim();
+  s = s.replace(/^(o|a)?\s*nome\s+(dela|dele|da pessoa|do|da)?\s*(é|e|eh)\s+/i, "");
+  s = s.replace(/^(ela|ele)?\s*se\s+chama\s+/i, "");
+  s = s.replace(/^(eu\s+)?sou\s+(o|a)?\s*/i, "");
+  s = s.replace(/^(é|e|eh)\s+(o|a)\s+/i, "");
+  s = s.split(/\s*,?\s+e\s+(o\s+)?meu\s+nome\b|\s*,\s*(meu nome|eu sou|sou)\b/i)[0];
+  s = s.trim().replace(/[,;]+$/, "").trim();
+  return s.length >= 2 ? s : t.trim();
+}
+async function guardarPendente(ctx, c, texto) {
+  const t = texto.trim();
+  if (!t || ehReacao(t) || /^\[(figurinha)\]$/.test(t)) return;
+  let lista = [];
+  try {
+    lista = JSON.parse(String(c.campos.__pendentes ?? "[]"));
+  } catch {
+    lista = [];
+  }
+  if (lista.some((x) => x.t === t)) return;
+  lista.push({ t: t.slice(0, 1500), em: ctx.store.agora().toISOString() });
+  await patch(ctx, c, { campos: { ...c.campos, __pendentes: JSON.stringify(lista.slice(-5)) } });
+}
+async function usarPendentes(ctx, c, funil, n, espera) {
+  if (!c.campos.__pendentes) return;
+  let lista = [];
+  try {
+    lista = JSON.parse(String(c.campos.__pendentes));
+  } catch {
+    lista = [];
+  }
+  const campos = { ...c.campos };
+  delete campos.__pendentes;
+  await patch(ctx, c, { campos });
+  const limite = ctx.store.agora().getTime() - 30 * 6e4;
+  const textos = lista.filter((x) => new Date(x.em).getTime() >= limite).map((x) => x.t).filter((x) => !/^\[(imagem|arquivo)\]$/.test(x));
+  if (!textos.length) return;
+  const junto = textos.join("\n");
+  if (espera.tipo === "objecoes" || espera.tipo === "menu") {
+    await receberMensagem(ctx, c, async () => funil, junto);
+    return;
+  }
+  const adiantar = String(n.data.config?.adiantarPara ?? "");
+  if (adiantar && junto.split(/\s+/).length >= 4) await guardarAdiantado(ctx, c, adiantar, junto);
 }
 async function guardarAdiantado(ctx, c, campo2, texto) {
   const atual = String(c.campos[campo2] ?? "").trim();

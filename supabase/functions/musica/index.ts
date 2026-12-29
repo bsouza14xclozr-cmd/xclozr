@@ -111,6 +111,7 @@ async function escreverLetra(donoId: string, dados: Record<string, string>) {
   const pedido = [
     `Música para: ${dados.para || "(não informado)"}`,
     `Quem é essa pessoa para o cliente: ${dados.quem || "(não informado)"}`,
+    ...(dados.de ? [`Quem oferece a música (quem canta para a pessoa): ${dados.de}`] : []),
     `Ocasião: ${dados.ocasiao || "homenagem"}`,
     `Estilo/ritmo desejado: ${dados.estilo || "o que combinar com a ocasião"}`,
     `Voz: ${dados.voz || "o que combinar com o estilo"}`,
@@ -241,6 +242,31 @@ function letraPropria(dados: Record<string, string>) {
   return { titulo: (dados.titulo_proprio || primeira.replace(/[,.!?]+$/, "")).slice(0, 80), estilo: estilo.slice(0, 900), letra };
 }
 
+/** Lê a conversa e devolve os dados do pedido arrumados (nome curto, quem é, ocasião, ritmo, voz). Nunca inventa. */
+async function normalizarDados(donoId: string, contatoId: string, dados: Record<string, string>): Promise<Record<string, string> | null> {
+  const { data: ia } = await db.from("ia_config").select("provedor, modelo, chave, endereco").eq("dono_id", donoId).maybeSingle();
+  if (!ia) return null;
+  const { data: msgs } = await db.from("mensagens").select("autor, conteudo").eq("contato_id", contatoId).order("criado_em", { ascending: false }).limit(40);
+  const conversa = (msgs ?? []).reverse().filter((m) => m.conteudo).map((m) => `${m.autor === "cliente" ? "CLIENTE" : "ROBÔ"}: ${String(m.conteudo).slice(0, 600)}`).join("\n");
+  try {
+    const r = await chamarIA(
+      ia as ConfigIA,
+      'Você organiza o pedido de uma música personalizada a partir da conversa de WhatsApp. O cliente às vezes responde fora de ordem (ex.: manda o ritmo quando perguntam "quem é"). Responda SÓ um JSON: {"para": nome de QUEM VAI RECEBER a música, curto (ex.: "Júlio", "Ana Quezia"); se não houver nome próprio, como a pessoa é chamada (ex.: "meu esposo", "minha mãe"); "de": nome de quem oferece, se dito, senão ""; "quem": quem é essa pessoa para o cliente (ex.: "meu marido", "minha filha"); "ocasiao": a ocasião (ex.: "aniversário de 15 anos", "pedido de namoro") ou ""; "estilo": o ritmo pedido (ex.: "sertanejo romântico") ou ""; "voz": "Masculina", "Feminina" ou ""}. Use SÓ o que o cliente disse. Não invente nada.',
+      `Respostas salvas (podem estar trocadas):\npara: ${dados.para}\nquem: ${dados.quem}\nritmo: ${dados.estilo}\nvoz: ${dados.voz}\n\nConversa:\n${conversa}`,
+    );
+    const j = extrairJson(r);
+    if (!j) return null;
+    const out: Record<string, string> = {};
+    for (const k of ["para", "de", "quem", "ocasiao", "estilo", "voz"]) {
+      const v = String(j[k] ?? "").trim();
+      if (v && v.length <= 120) out[k] = v;
+    }
+    return Object.keys(out).length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Das mensagens que o cliente mandou depois da prévia, separa o que é pedido de mudança na letra (ignora perguntas e elogios). */
 async function ajusteValido(donoId: string, textos: string, pedido: Record<string, any>): Promise<string> {
   if (!textos || textos.length < 15) return "";
@@ -323,6 +349,17 @@ async function criarPedido(req: Request, comoPrevia = false) {
   }
 
   const dados: Record<string, string> = { ...dadosDaMusica(campos, 1), qtd: String(qtd) };
+  // respostas cruas ("Para meu esposo", ritmo salvo como "quem é"…): a IA arruma lendo a conversa toda
+  if (previa && !dados.letra_propria) {
+    const limpos = await normalizarDados(contato.dono_id, contato.id, dados);
+    if (limpos) {
+      Object.assign(dados, limpos);
+      const novos: Record<string, string> = { ...campos };
+      for (const k of ["para", "quem", "estilo", "voz"] as const) if (limpos[k]) novos[`m1_${k}`] = limpos[k];
+      if (limpos.ocasiao) novos.m1_ocasiao = limpos.ocasiao;
+      await db.from("contatos").update({ campos: novos }).eq("id", contato.id);
+    }
+  }
   if (corpo.__ajuste) {
     dados.ajuste = String(corpo.__ajuste);
     dados.ajuste_tipo = "detalhes";

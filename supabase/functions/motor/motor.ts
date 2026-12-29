@@ -26,6 +26,8 @@ export type Aguardando = {
   atendente?: number; // objeções aberta pelo Atendente IA logo na 1ª mensagem
   /** já mandou a resposta padrão ("não entendi") neste bloco */
   padrao?: number;
+  /** já pediu uma vez para responder curtinho (resposta longa numa pergunta curta) */
+  longos?: number;
 };
 export type PixAtivo = { bloco: string; pagamento_id: string; funil_id: string; tipo?: "principal" | "upsell"; bump?: string | null };
 
@@ -363,6 +365,7 @@ export async function executarDesde(ctx: Ctx, c: Contato, funilInicial: Funil, b
 
     if ("espera" in r) {
       await patch(ctx, c, { aguardando: r.espera });
+      await usarPendentes(ctx, c, funil, n, r.espera);
       return;
     }
     if ("parar" in r) {
@@ -844,6 +847,12 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
   const funil = await ctx.store.funil(c.funil_id);
   if (!funil) return;
   const ag = c.aguardando;
+  // chegou enquanto o robô ainda mandava a apresentação (sem pergunta esperando): guarda para responder
+  // assim que o robô parar numa pergunta (antes, a mensagem era descartada e o cliente ficava sem resposta)
+  if (op.atrasada && !c.pix_ativo && !c.finalizado && (!ag || (ag.tipo === "esperar" && !ag.cancelaSeResponder))) {
+    await guardarPendente(ctx, c, texto);
+    return;
+  }
   if (!ag) {
     // aguardando o pagamento do Pix: responde a dúvida em vez de ficar mudo
     if (c.pix_ativo && !op.atrasada) await duvidaComPixAberto(ctx, c, funil, texto);
@@ -902,13 +911,16 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
         return;
       }
       // texto longo numa pergunta curta (nome, ritmo, voz): é a história adiantada, não a resposta
-      if (longo) {
+      // (só uma vez: se o cliente responder longo de novo, aceita como resposta e segue — nada de ficar em loop)
+      if (longo && !ag.longos) {
         if (cfg.adiantarPara) {
           await guardarAdiantado(ctx, c, String(cfg.adiantarPara), t);
           await enviarTexto(ctx, c, `Anotei isso pra usar na música 📝\nAgora me diz só: ${preencher(String(cfg.texto ?? ""), c)}`);
         } else await enviarTexto(ctx, c, `Me responde só isso, bem curtinho 🙏\n${preencher(String(cfg.texto ?? ""), c)}`);
+        await patch(ctx, c, { aguardando: { ...ag, longos: 1 } });
         return;
       }
+      if (longo && cfg.adiantarPara) await guardarAdiantado(ctx, c, String(cfg.adiantarPara), t);
       // "ok", "👍", "amém" numa pergunta de texto não é resposta: repete a pergunta uma vez
       if (tipo === "texto" && !op.atrasada && ehReacao(t) && !ag.reacoes) {
         await enviarTexto(ctx, c, preencher(String(cfg.texto ?? ""), c));
@@ -925,7 +937,9 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
           const chave = String(cfg.salvarEm);
           // se o cliente já tinha adiantado parte deste campo (ex.: a história), junta as duas partes
           const antes = c.campos[`__adiantado_${chave}`] ? String(c.campos[chave] ?? "").trim() : "";
-          const valor = juntarTexto(antes, t);
+          // pergunta de nome: "o nome dela é Ana", "Júlio, e meu nome é Maria" → "Ana", "Júlio"
+          const resposta = /(^|_)(para|nome)$/i.test(chave) ? limparNome(t) : t;
+          const valor = juntarTexto(antes, resposta);
           const campos: Record<string, string> = { ...c.campos, [chave]: valor };
           delete campos[`__adiantado_${chave}`];
           const extra: PatchContato = { campos };
@@ -1039,6 +1053,13 @@ export async function receberMensagem(ctx: Ctx, c: Contato, funilPadrao: () => P
 
     case "esperar":
       if (ag.cancelaSeResponder) return seguir("seguir");
+      // o robô está esperando algo (ex.: a prévia ficar pronta): pergunta não fica sem resposta
+      if (ehReacao(texto)) return;
+      if ((/\?/.test(texto) || ehDuvidaNoMeio(texto)) && Number(c.campos.__duvidas ?? 0) < 6) {
+        await responderDuvidaNoMeio(ctx, c, funil, texto, "");
+        return;
+      }
+      await guardarPendente(ctx, c, texto);
       return;
 
     case "ia": {
@@ -1258,6 +1279,51 @@ async function combinarDepois(ctx: Ctx, c: Contato, funil: Funil, texto: string,
 }
 
 /** Guarda um texto que o cliente mandou antes da hora (ex.: a história) no campo certo, sem repetir o mesmo texto. */
+/** "o nome dela é Ana", "Júlio, e meu nome é Maria", "Eu sou Reginaldo" → só o nome. */
+export function limparNome(t: string) {
+  let s = t.trim().replace(/[.!…]+$/, "").trim();
+  s = s.replace(/^(o|a)?\s*nome\s+(dela|dele|da pessoa|do|da)?\s*(é|e|eh)\s+/i, "");
+  s = s.replace(/^(ela|ele)?\s*se\s+chama\s+/i, "");
+  s = s.replace(/^(eu\s+)?sou\s+(o|a)?\s*/i, "");
+  s = s.replace(/^(é|e|eh)\s+(o|a)\s+/i, "");
+  s = s.split(/\s*,?\s+e\s+(o\s+)?meu\s+nome\b|\s*,\s*(meu nome|eu sou|sou)\b/i)[0];
+  s = s.trim().replace(/[,;]+$/, "").trim();
+  return s.length >= 2 ? s : t.trim();
+}
+
+/** Mensagem que chegou no meio da apresentação: fica guardada (até 30 min) para o robô responder na próxima pergunta. */
+async function guardarPendente(ctx: Ctx, c: Contato, texto: string) {
+  const t = texto.trim();
+  if (!t || ehReacao(t) || /^\[(figurinha)\]$/.test(t)) return;
+  let lista: { t: string; em: string }[] = [];
+  try { lista = JSON.parse(String(c.campos.__pendentes ?? "[]")); } catch { lista = []; }
+  if (lista.some((x) => x.t === t)) return;
+  lista.push({ t: t.slice(0, 1500), em: ctx.store.agora().toISOString() });
+  await patch(ctx, c, { campos: { ...c.campos, __pendentes: JSON.stringify(lista.slice(-5)) } });
+}
+
+/** O robô parou numa pergunta: responde agora o que o cliente tinha escrito durante a apresentação. */
+async function usarPendentes(ctx: Ctx, c: Contato, funil: Funil, n: No, espera: Aguardando) {
+  if (!c.campos.__pendentes) return;
+  let lista: { t: string; em: string }[] = [];
+  try { lista = JSON.parse(String(c.campos.__pendentes)); } catch { lista = []; }
+  const campos = { ...c.campos };
+  delete campos.__pendentes;
+  await patch(ctx, c, { campos });
+  const limite = ctx.store.agora().getTime() - 30 * 60_000;
+  const textos = lista.filter((x) => new Date(x.em).getTime() >= limite).map((x) => x.t).filter((x) => !/^\[(imagem|arquivo)\]$/.test(x));
+  if (!textos.length) return;
+  const junto = textos.join("\n");
+  if (espera.tipo === "objecoes" || espera.tipo === "menu") {
+    // ex.: "Minha filha 15 anos" mandado durante a apresentação = já é um sim / uma dúvida para responder
+    await receberMensagem(ctx, c, async () => funil, junto);
+    return;
+  }
+  // numa pergunta: o que ele escreveu antes vira parte da história (não é a resposta desta pergunta)
+  const adiantar = String(n.data.config?.adiantarPara ?? "");
+  if (adiantar && junto.split(/\s+/).length >= 4) await guardarAdiantado(ctx, c, adiantar, junto);
+}
+
 async function guardarAdiantado(ctx: Ctx, c: Contato, campo: string, texto: string) {
   const atual = String(c.campos[campo] ?? "").trim();
   const novo = juntarTexto(atual, texto);
