@@ -225,7 +225,18 @@ function dadosDaMusica(campos: Record<string, string>, n: 1 | 2) {
     estilo: limpa(campos[`${p}estilo`]),
     voz: limpa(campos[`${p}voz`]),
     historia: limpa(campos[`${p}historia`]),
+    letra_propria: String(campos[`${p}letra_propria`] ?? "").trim().slice(0, 2900),
+    estilo_suno: String(campos[`${p}estilo_suno`] ?? "").trim().slice(0, 900),
   };
+}
+
+/** Letra escrita pelo próprio cliente: vai para o Suno exatamente como ele mandou, sem a IA reescrever. */
+function letraPropria(dados: Record<string, string>) {
+  const letra = dados.letra_propria;
+  const primeira = letra.replace(/\[[^\]]*\]/g, "").split(/\n/).map((x) => x.trim()).find(Boolean) ?? "Minha Música";
+  const voz = /fem/i.test(dados.voz) ? "female vocals" : /masc/i.test(dados.voz) ? "male vocals" : "";
+  const estilo = dados.estilo_suno || [dados.estilo, voz, "brazilian portuguese vocals"].filter(Boolean).join(", ");
+  return { titulo: (dados.titulo_proprio || primeira.replace(/[,.!?]+$/, "")).slice(0, 80), estilo: estilo.slice(0, 900), letra };
 }
 
 /** Das mensagens que o cliente mandou depois da prévia, separa o que é pedido de mudança na letra (ignora perguntas e elogios). */
@@ -331,7 +342,7 @@ async function criarPedido(req: Request, comoPrevia = false) {
   if (error) return json({ ok: false, erro: error.message }, 500);
   const criados: string[] = [ped.id];
   try {
-    const l = await escreverLetra(contato.dono_id, dados);
+    const l = dados.letra_propria ? letraPropria(dados) : await escreverLetra(contato.dono_id, dados);
     await db.from("musica_pedidos").update({ ...l, status: "na_fila", atualizado_em: new Date().toISOString() }).eq("id", ped.id);
     const cfg = await config();
     if (cfg.sunoapi_key) await enviarParaApi(cfg, { id: ped.id, dono_id: contato.dono_id, telefone: contato.telefone, tentativas: 0, dados, ...l });
