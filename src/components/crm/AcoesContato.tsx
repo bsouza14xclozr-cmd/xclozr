@@ -82,6 +82,14 @@ export async function rodarBloco(contatoId: string, funilId: string, blocoId: st
   throw new Error(msg || "Não consegui rodar esse bloco.");
 }
 
+/** "Pagamento caiu": você conferiu o Pix no banco. Marca como pago e o robô entrega (segue a saída "pagou" do funil). */
+export async function pagamentoCaiu(contatoId: string): Promise<string> {
+  const { error } = await createClient().functions.invoke("motor/confirmar-pagamento", { body: { contato_id: contatoId } });
+  if (!error) return "Pagamento confirmado! O robô já está entregando o produto.";
+  const { msg } = await lerErro(error);
+  throw new Error(msg || "Não consegui confirmar o pagamento.");
+}
+
 /** Apaga só as mensagens (o lead continua no CRM). */
 export async function apagarConversa(contatoId: string) {
   const { error } = await createClient().from("mensagens").delete().eq("contato_id", contatoId);
@@ -150,6 +158,23 @@ export function AcoesContato({
   const [agora, setAgora] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [pixAberto, setPixAberto] = useState(false);
+
+  useEffect(() => {
+    // tem Pix gerado e ainda não pago (pendente ou vencido)? mostra o botão "Pagamento caiu"
+    let vivo = true;
+    void createClient()
+      .from("pagamentos")
+      .select("status")
+      .eq("contato_id", contatoId)
+      .order("criado_em", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => vivo && setPixAberto(data?.status === "pendente" || data?.status === "expirado"));
+    return () => {
+      vivo = false;
+    };
+  }, [contatoId]);
 
   useEffect(() => {
     // funil em que a conversa está agora (para já abrir com ele escolhido)
@@ -207,6 +232,24 @@ export function AcoesContato({
     <div className="flex flex-col gap-2">
       {!compacto && <span className="text-[13px] font-medium">Ações</span>}
       <div className="flex flex-wrap gap-2">
+        {pixAberto && (
+          <button
+            type="button"
+            disabled={ocupado}
+            title="Você conferiu no banco que o Pix chegou: o robô marca como pago e entrega"
+            onClick={() =>
+              void rodar(async () => {
+                if (!window.confirm(`Confirmar que o Pix de ${nome} caiu na sua conta? O robô marca como pago e entrega o produto.`)) return;
+                const t = await pagamentoCaiu(contatoId);
+                setPixAberto(false);
+                return t;
+              })
+            }
+            className={`${botao} border-limao bg-limao font-semibold text-black hover:opacity-90`}
+          >
+            ✅ Pagamento caiu — entregar
+          </button>
+        )}
         <button type="button" disabled={ocupado} onClick={() => setAbrirReinicio((v) => !v)} className={`${botao} border-limao/50 text-limao hover:bg-limao/10`}>
           ↻ Reiniciar fluxo
         </button>
@@ -310,6 +353,11 @@ export function AcoesContato({
               void rodar(async () => {
                 const b = blocos.find((x) => x.id === bloco);
                 if (!window.confirm(`Rodar agora para ${nome} a partir de: ${b?.rotulo ?? bloco}?`)) return;
+                if (
+                  pixAberto &&
+                  !window.confirm(`${nome} tem um Pix em aberto. Rodar outra parte do funil CANCELA esse Pix.\n\nSe o cliente já pagou, use o botão "✅ Pagamento caiu — entregar".\n\nRodar mesmo assim?`)
+                )
+                  return;
                 const t = await rodarBloco(contatoId, funilBloco, bloco);
                 setAbrirBloco(false);
                 return t;

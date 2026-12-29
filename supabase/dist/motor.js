@@ -2877,7 +2877,7 @@ async function conferirComprovante(d, donoId, c, dados) {
   if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro e te respondo, tá?");
   await ctx.store.avisarDono(
     c,
-    `Comprovante para conferir: ${brl2(leitura.valor_centavos)} de ${leitura.pagador_nome ?? "nome não lido"}${leitura.data_hora ? ` em ${leitura.data_hora}` : ""}. A IA não liberou: ${problemas.join("; ")}. Confira no seu banco e, se caiu, entregue pelo 📦 no Conversas.`
+    `Comprovante para conferir: ${brl2(leitura.valor_centavos)} de ${leitura.pagador_nome ?? "nome não lido"}${leitura.data_hora ? ` em ${leitura.data_hora}` : ""}. A IA não liberou: ${problemas.join("; ")}. Confira no seu banco e, se caiu, toque em ✅ Pagamento caiu no Conversas.`
   );
 }
 var limpa = (t) => t.toLowerCase().replace(/[^a-z0-9@.]/g, "");
@@ -3551,6 +3551,40 @@ async function reiniciarFluxo(req) {
     await soltar(contato.id);
   }
 }
+async function pagamentoCaiu(req) {
+  const donoId = await usuarioDoJwt(req) ?? await donoInterno(req);
+  if (!donoId) return json({ erro: "não autenticado" }, 401);
+  const corpo = await req.json().catch(() => ({}));
+  const { data: linha } = await db.from("contatos").select(CAMPOS_CONTATO).eq("id", String(corpo.contato_id ?? "")).eq("dono_id", donoId).maybeSingle();
+  if (!linha) return json({ erro: "contato não encontrado" }, 404);
+  const contato = linhaParaContato(linha);
+  const { data: pg } = await db.from("pagamentos").select("id, produto_id, valor_centavos, tipo, status").eq("contato_id", contato.id).in("status", ["pendente", "expirado"]).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+  if (!pg) return json({ erro: "Esse cliente não tem Pix em aberto para confirmar." }, 400);
+  if (!await travar(contato.id)) return json({ erro: "O robô está respondendo esse contato agora. Tente de novo em alguns segundos." }, 409);
+  try {
+    const store = criarStore(db, donoId);
+    let ativo = contato.pix_ativo && contato.pix_ativo.pagamento_id === pg.id ? contato.pix_ativo : null;
+    if (!ativo) {
+      const funil = contato.funil_id ? await store.funil(contato.funil_id) : await funilPadraoDe(donoId, contato);
+      const bloco = funil?.grafo.nodes.find((n) => n.data.tipo === "pix" && String(n.data.config?.produtoId ?? "") === String(pg.produto_id ?? "")) ?? funil?.grafo.nodes.find((n) => n.data.tipo === "pix");
+      if (!funil || !bloco) return json({ erro: "Não achei o bloco de Pix desse produto no funil. Entregue pelo 📦." }, 400);
+      ativo = { bloco: bloco.id, pagamento_id: pg.id, funil_id: funil.id, tipo: pg.tipo === "upsell" ? "upsell" : "principal" };
+    }
+    await db.from("pagamentos").update({ status: "pago", pago_em: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", pg.id);
+    const cfg = await configMotor(db);
+    const ctx = ctxPara(donoId, contato.simulacao, cfg);
+    const patch2 = { pix_ativo: ativo, robo_ativo: true };
+    Object.assign(contato, patch2);
+    await ctx.store.atualizarContato(contato, patch2);
+    await db.from("contatos").update({ robo_retomar_em: null }).eq("id", contato.id);
+    await pixPago(ctx, contato, pg.id);
+    return json({ ok: true, pagamento: pg.id });
+  } catch (e) {
+    return json({ erro: `Não consegui confirmar: ${e.message}` }, 500);
+  } finally {
+    await soltar(contato.id);
+  }
+}
 async function enviarManual(req) {
   const donoId = await usuarioDoJwt(req) ?? await donoInterno(req);
   if (!donoId) return json({ erro: "não autenticado" }, 401);
@@ -3993,6 +4027,7 @@ Deno.serve(async (req) => {
     if (rota === "/numeros" && req.method === "POST") return await numeros(req);
     if (rota === "/enviar" && req.method === "POST") return await enviarManual(req);
     if (rota === "/reiniciar" && req.method === "POST") return await reiniciarFluxo(req);
+    if (rota === "/confirmar-pagamento" && req.method === "POST") return await pagamentoCaiu(req);
     if (rota === "/ia" && req.method === "POST") return await rotaIA(req);
     if (rota === "/gateway" && req.method === "POST") return await gateway(req);
     const cfg = await configMotor(db);
