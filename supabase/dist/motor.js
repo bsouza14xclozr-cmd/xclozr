@@ -287,6 +287,7 @@ function lerEntradas(corpo) {
           waId: String(m.id ?? ""),
           midiaId,
           ehComprovante: tipo === "image" || tipo === "document",
+          ehDocumento: tipo === "document",
           anuncio
         });
       }
@@ -306,10 +307,12 @@ async function baixarEvolution(cfg, instancia, waId) {
   });
   if (!r.ok) throw new Error(`Evolution ${r.status}`);
   const j = await r.json();
-  if (!j?.base64) throw new Error("áudio sem conteúdo");
-  return { base64: String(j.base64), mime: String(j.mimetype || "audio/ogg").split(";")[0] };
+  if (!j?.base64) throw new Error("mídia sem conteúdo");
+  return { base64: String(j.base64), mime: String(j.mimetype || "application/octet-stream").split(";")[0] };
 }
 function extensao(mime) {
+  if (/pdf/.test(mime)) return "pdf";
+  if (/^application\//.test(mime)) return "bin";
   if (/png/.test(mime)) return "png";
   if (/webp/.test(mime)) return "webp";
   if (/jpe?g|image\//.test(mime)) return "jpg";
@@ -323,8 +326,8 @@ function extensao(mime) {
 async function guardarAudioRecebido(db2, cfg, d) {
   return guardarMidiaRecebida(db2, cfg, d, "audio");
 }
-async function guardarImagemRecebida(db2, cfg, d) {
-  return guardarMidiaRecebida(db2, cfg, d, "imagem");
+async function guardarImagemRecebida(db2, cfg, d, documento = false) {
+  return guardarMidiaRecebida(db2, cfg, d, documento ? "arquivo" : "imagem");
 }
 async function guardarMidiaRecebida(db2, cfg, d, tipo) {
   try {
@@ -339,7 +342,8 @@ async function guardarMidiaRecebida(db2, cfg, d, tipo) {
       if (!num?.instancia) throw new Error("número sem instância");
       midia = await baixarEvolution(cfg, num.instancia, d.waId);
     }
-    const mime = tipo === "imagem" ? midia.mime.startsWith("image/") ? midia.mime : "image/jpeg" : midia.mime.startsWith("audio/") ? midia.mime : "audio/ogg";
+    if (tipo === "arquivo" && midia.mime.startsWith("image/")) tipo = "imagem";
+    const mime = tipo === "imagem" ? midia.mime.startsWith("image/") ? midia.mime : "image/jpeg" : tipo === "arquivo" ? midia.mime || "application/pdf" : midia.mime.startsWith("audio/") ? midia.mime : "audio/ogg";
     const bin = atob(midia.base64.replace(/^data:[^,]+,/, ""));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -3764,7 +3768,7 @@ async function evolution(req, cfg) {
     waId: d.key?.id ?? null,
     anuncio: anuncioDaMensagem(d),
     linha,
-    comprovante: Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage) && d.key?.id ? { wa_id: d.key.id } : null,
+    comprovante: Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage) && d.key?.id ? { wa_id: d.key.id, ...d.message?.imageMessage ? {} : { arquivo: "1" } } : null,
     audio: d.message?.audioMessage && d.key?.id ? { wa_id: d.key.id } : null
   });
 }
@@ -3805,8 +3809,8 @@ async function processarEntrada(cfg, e) {
       await db.from("mensagens").update({ conteudo: `🎤 ${transcrito}` }).eq("id", msgCliente.id);
     }
   }
-  if (e.comprovante && msgCliente?.id && texto === "[imagem]" && !chaveEnviada(contato)) {
-    await guardarImagemRecebida(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.comprovante.wa_id ?? null, midiaOficial: e.comprovante.midia_oficial ?? null });
+  if (e.comprovante && msgCliente?.id) {
+    await guardarImagemRecebida(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.comprovante.wa_id ?? null, midiaOficial: e.comprovante.midia_oficial ?? null }, e.comprovante.arquivo === "1");
   }
   if (e.comprovante && chaveEnviada(contato)) {
     await db.from("agendamentos").insert({ dono_id: donoId, contato_id: contato.id, tipo: "comprovante", executar_em: (/* @__PURE__ */ new Date()).toISOString(), dados: { ...e.comprovante, tentativa: 0 } });
@@ -3886,7 +3890,7 @@ async function oficial(req, cfg) {
         waId: en.waId || null,
         anuncio: en.anuncio,
         linha,
-        comprovante: en.ehComprovante && en.midiaId ? { wa_id: en.waId, midia_oficial: en.midiaId } : null,
+        comprovante: en.ehComprovante && en.midiaId ? { wa_id: en.waId, midia_oficial: en.midiaId, ...en.ehDocumento ? { arquivo: "1" } : {} } : null,
         audio: en.texto === "[áudio]" && en.midiaId ? { wa_id: en.waId || null, midia_oficial: en.midiaId } : null
       });
     }

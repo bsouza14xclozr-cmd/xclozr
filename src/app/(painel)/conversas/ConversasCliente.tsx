@@ -58,8 +58,42 @@ function previa(m?: Mensagem) {
   return quem + txt;
 }
 
-/** Áudio que o cliente mandou: fica num bucket privado, então pede um link temporário para tocar. */
-function AudioRecebido({ caminho, imagem = false }: { caminho: string; imagem?: boolean }) {
+/** Foto em tela cheia: clica fora ou no X (ou Esc) para fechar. */
+function VerImagem({ url, onFechar }: { url: string; onFechar: () => void }) {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && onFechar();
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [onFechar]);
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/90 p-4" onClick={onFechar} role="dialog" aria-label="Foto do cliente">
+      {/* eslint-disable-next-line @next/next/no-img-element -- foto do cliente (link temporário) */}
+      <img src={url} alt="foto do cliente" className="max-h-[85vh] max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
+      <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+        <a href={url} target="_blank" rel="noreferrer" className="rounded-lg bg-elevado px-3 py-1.5 text-sm">↗ Abrir em nova aba</a>
+        <a href={url} download className="rounded-lg bg-elevado px-3 py-1.5 text-sm">⬇ Baixar</a>
+        <button type="button" onClick={onFechar} className="rounded-lg bg-elevado px-3 py-1.5 text-sm">✕ Fechar</button>
+      </div>
+    </div>
+  );
+}
+
+/** Imagem com miniatura clicável que abre em tela cheia. */
+function ImagemClicavel({ url, alt }: { url: string; alt: string }) {
+  const [aberta, setAberta] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setAberta(true)} title="Clique para ampliar" className="block cursor-zoom-in">
+        {/* eslint-disable-next-line @next/next/no-img-element -- mídia da conversa */}
+        <img src={url} alt={alt} className="max-h-60 rounded-lg" />
+      </button>
+      {aberta && <VerImagem url={url} onFechar={() => setAberta(false)} />}
+    </>
+  );
+}
+
+/** Mídia que o cliente mandou (áudio, foto ou arquivo): fica num bucket privado, então pede um link temporário. */
+function AudioRecebido({ caminho, tipo = "audio" }: { caminho: string; tipo?: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [falhou, setFalhou] = useState(false);
   useEffect(() => {
@@ -76,13 +110,14 @@ function AudioRecebido({ caminho, imagem = false }: { caminho: string; imagem?: 
       vivo = false;
     };
   }, [caminho]);
-  if (falhou) return <span className="text-xs text-suave">{imagem ? "📷 Foto (não consegui carregar)" : "🎤 Áudio (não consegui carregar)"}</span>;
-  if (!url) return <span className="text-xs text-suave">{imagem ? "📷 Carregando foto…" : "🎤 Carregando áudio…"}</span>;
-  if (imagem)
+  const rotulo = tipo === "imagem" ? "📷 Foto" : tipo === "arquivo" ? "📄 Arquivo" : "🎤 Áudio";
+  if (falhou) return <span className="text-xs text-suave">{rotulo} (não consegui carregar)</span>;
+  if (!url) return <span className="text-xs text-suave">{rotulo} carregando…</span>;
+  if (tipo === "imagem") return <ImagemClicavel url={url} alt="foto do cliente" />;
+  if (tipo === "arquivo")
     return (
-      <a href={url} target="_blank" rel="noreferrer" title="Abrir foto em tamanho real">
-        {/* eslint-disable-next-line @next/next/no-img-element -- foto do cliente (link temporário) */}
-        <img src={url} alt="foto do cliente" className="max-h-60 rounded-lg" />
+      <a href={url} target="_blank" rel="noreferrer" className="text-azul underline">
+        📄 Abrir arquivo{/\.pdf$/i.test(caminho) ? " (PDF)" : ""}
       </a>
     );
   return <audio src={url} controls preload="metadata" className="max-w-full" />;
@@ -98,10 +133,9 @@ function Bolha({ m }: { m: Mensagem }) {
       <div className={`flex max-w-[78%] flex-col gap-1 rounded-2xl px-3.5 py-2 text-sm ${cor} ${minha ? "rounded-br-md" : "rounded-bl-md"}`}>
         {minha && <span className={`text-[11px] font-semibold ${m.autor === "robo" ? "text-limao" : "text-azul"}`}>{m.autor === "robo" ? "Robô" : "Você"}</span>}
         {m.midia_url?.startsWith(RECEBIDAS) ? (
-          <AudioRecebido caminho={m.midia_url.slice(RECEBIDAS.length)} imagem={m.tipo === "imagem"} />
+          <AudioRecebido caminho={m.midia_url.slice(RECEBIDAS.length)} tipo={m.tipo} />
         ) : m.midia_url && m.tipo === "imagem" ? (
-          // eslint-disable-next-line @next/next/no-img-element -- mídia enviada pelo funil
-          <img src={m.midia_url} alt={m.conteudo ?? "imagem"} className="max-h-60 rounded-lg" />
+          <ImagemClicavel url={m.midia_url} alt={m.conteudo ?? "imagem"} />
         ) : m.midia_url && m.tipo === "audio" ? (
           <audio src={m.midia_url} controls className="max-w-full" />
         ) : m.midia_url && m.tipo === "video" ? (
@@ -111,7 +145,7 @@ function Bolha({ m }: { m: Mensagem }) {
             {m.tipo === "arquivo" ? "📄 abrir arquivo" : `[${m.tipo}] abrir`}
           </a>
         ) : null}
-        {m.conteudo && !(m.tipo === "audio" && m.conteudo === "[áudio]") && !(m.tipo === "imagem" && m.conteudo === "[imagem]") && <span className="whitespace-pre-wrap break-words leading-relaxed">{m.conteudo}</span>}
+        {m.conteudo && !(m.tipo === "audio" && m.conteudo === "[áudio]") && !(m.tipo === "imagem" && m.conteudo === "[imagem]") && !(m.tipo === "arquivo" && m.conteudo === "[arquivo]") && <span className="whitespace-pre-wrap break-words leading-relaxed">{m.conteudo}</span>}
         <span className="self-end text-[10px] text-suave">{hora(m.criado_em)}</span>
       </div>
     </div>

@@ -16,11 +16,13 @@ async function baixarEvolution(cfg: Record<string, string>, instancia: string, w
   });
   if (!r.ok) throw new Error(`Evolution ${r.status}`);
   const j = await r.json();
-  if (!j?.base64) throw new Error("áudio sem conteúdo");
-  return { base64: String(j.base64), mime: String(j.mimetype || "audio/ogg").split(";")[0] };
+  if (!j?.base64) throw new Error("mídia sem conteúdo");
+  return { base64: String(j.base64), mime: String(j.mimetype || "application/octet-stream").split(";")[0] };
 }
 
 function extensao(mime: string) {
+  if (/pdf/.test(mime)) return "pdf";
+  if (/^application\//.test(mime)) return "bin";
   if (/png/.test(mime)) return "png";
   if (/webp/.test(mime)) return "webp";
   if (/jpe?g|image\//.test(mime)) return "jpg";
@@ -38,11 +40,11 @@ export async function guardarAudioRecebido(db: SupabaseClient, cfg: Record<strin
 }
 
 /** Foto que o cliente mandou (ex.: fotos do videoclipe): guarda no bucket privado para você ver em Conversas. */
-export async function guardarImagemRecebida(db: SupabaseClient, cfg: Record<string, string>, d: Dados) {
-  return guardarMidiaRecebida(db, cfg, d, "imagem");
+export async function guardarImagemRecebida(db: SupabaseClient, cfg: Record<string, string>, d: Dados, documento = false) {
+  return guardarMidiaRecebida(db, cfg, d, documento ? "arquivo" : "imagem");
 }
 
-async function guardarMidiaRecebida(db: SupabaseClient, cfg: Record<string, string>, d: Dados, tipo: "audio" | "imagem"): Promise<{ bytes: Uint8Array; mime: string } | null> {
+async function guardarMidiaRecebida(db: SupabaseClient, cfg: Record<string, string>, d: Dados, tipo: "audio" | "imagem" | "arquivo"): Promise<{ bytes: Uint8Array; mime: string } | null> {
   try {
     let midia: { base64: string; mime: string };
     if (d.midiaOficial) {
@@ -55,7 +57,12 @@ async function guardarMidiaRecebida(db: SupabaseClient, cfg: Record<string, stri
       if (!num?.instancia) throw new Error("número sem instância");
       midia = await baixarEvolution(cfg, num.instancia, d.waId);
     }
-    const mime = tipo === "imagem" ? (midia.mime.startsWith("image/") ? midia.mime : "image/jpeg") : midia.mime.startsWith("audio/") ? midia.mime : "audio/ogg";
+    // documento que na verdade é foto vira "imagem"; PDF e outros ficam como "arquivo"
+    if (tipo === "arquivo" && midia.mime.startsWith("image/")) tipo = "imagem";
+    const mime =
+      tipo === "imagem" ? (midia.mime.startsWith("image/") ? midia.mime : "image/jpeg")
+      : tipo === "arquivo" ? (midia.mime || "application/pdf")
+      : midia.mime.startsWith("audio/") ? midia.mime : "audio/ogg";
     const bin = atob(midia.base64.replace(/^data:[^,]+,/, ""));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);

@@ -319,6 +319,7 @@ export type EntradaOficial = {
   waId: string;
   midiaId: string | null;
   ehComprovante: boolean;
+  ehDocumento?: boolean;
   anuncio: { id: string; ctwa: string | null; origem: Record<string, unknown> } | null;
 };
 
@@ -372,6 +373,7 @@ export function lerEntradas(corpo: any): { entradas: EntradaOficial[]; falhas: {
           waId: String(m.id ?? ""),
           midiaId,
           ehComprovante: tipo === "image" || tipo === "document",
+          ehDocumento: tipo === "document",
           anuncio,
         });
       }

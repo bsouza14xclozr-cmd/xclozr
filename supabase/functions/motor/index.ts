@@ -746,7 +746,7 @@ async function evolution(req: Request, cfg: Record<string, string>) {
     waId: d.key?.id ?? null,
     anuncio: anuncioDaMensagem(d),
     linha,
-    comprovante: Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage) && d.key?.id ? { wa_id: d.key.id } : null,
+    comprovante: Boolean(d.message?.imageMessage || d.message?.documentMessage || d.message?.documentWithCaptionMessage) && d.key?.id ? { wa_id: d.key.id, ...(d.message?.imageMessage ? {} : { arquivo: "1" }) } : null,
     audio: d.message?.audioMessage && d.key?.id ? { wa_id: d.key.id } : null,
   });
 }
@@ -815,9 +815,9 @@ async function processarEntrada(cfg: Record<string, string>, e: Entrada) {
     }
   }
 
-  // foto que não é comprovante (ex.: fotos do videoclipe): guarda para você ver em Conversas
-  if (e.comprovante && msgCliente?.id && texto === "[imagem]" && !chaveEnviada(contato)) {
-    await guardarImagemRecebida(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.comprovante.wa_id ?? null, midiaOficial: e.comprovante.midia_oficial ?? null });
+  // toda foto ou arquivo do cliente (comprovante, fotos do videoclipe, PDF): guarda para você abrir em Conversas
+  if (e.comprovante && msgCliente?.id) {
+    await guardarImagemRecebida(db, cfg, { donoId, contatoId: contato.id, numeroId: e.numeroId, mensagemId: msgCliente.id, waId: e.comprovante.wa_id ?? null, midiaOficial: e.comprovante.midia_oficial ?? null }, e.comprovante.arquivo === "1");
   }
 
   // comprovante de quem recebeu a chave Pix pelo app: a IA lê e o Asaas confirma (copia e cola segue pelo gateway)
@@ -912,7 +912,7 @@ async function oficial(req: Request, cfg: Record<string, string>) {
         waId: en.waId || null,
         anuncio: en.anuncio,
         linha,
-        comprovante: en.ehComprovante && en.midiaId ? { wa_id: en.waId, midia_oficial: en.midiaId } : null,
+        comprovante: en.ehComprovante && en.midiaId ? { wa_id: en.waId, midia_oficial: en.midiaId, ...(en.ehDocumento ? { arquivo: "1" } : {}) } : null,
         audio: en.texto === "[áudio]" && en.midiaId ? { wa_id: en.waId || null, midia_oficial: en.midiaId } : null,
       });
     }
