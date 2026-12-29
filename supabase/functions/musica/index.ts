@@ -412,6 +412,11 @@ async function resultadoInterno(cfg: Cfg, p: Record<string, any>, todos: Clip[])
   await db.from("musica_pedidos").update({ audios, status: "pronta", erro: null, atualizado_em: new Date().toISOString() }).eq("id", p.id);
 
   if (p.dados?.previa === "1") return await enviarPrevia(cfg, { ...(p as any), audios });
+  // música avulsa (ex.: trilha de anúncio): só guarda, não manda para ninguém
+  if (p.dados?.avulsa === "1") {
+    await db.from("musica_pedidos").update({ status: "entregue", atualizado_em: new Date().toISOString() }).eq("id", p.id);
+    return { ok: true, avulsa: true };
+  }
 
   try {
     await entregar(cfg, { ...(p as any), audios });
@@ -422,6 +427,24 @@ async function resultadoInterno(cfg: Cfg, p: Record<string, any>, todos: Clip[])
     await avisarDono(p.dono_id, `⚠️ Música pronta mas não consegui entregar para ${p.telefone}: ${(e as Error).message}`);
     return { ok: true, entregue: false, erro: (e as Error).message };
   }
+}
+
+/** Música sem cliente (trilha de anúncio etc.): letra/estilo prontos, gera e só guarda no Storage. */
+async function criarAvulsa(req: Request, cfg: Cfg) {
+  const corpo = await req.json().catch(() => ({}));
+  const donoId = String(corpo.dono_id ?? "");
+  const letra = String(corpo.letra ?? "").trim();
+  if (!donoId || letra.length < 40) return json({ ok: false, erro: "dono_id e letra são obrigatórios" }, 400);
+  const dados = { avulsa: "1", qtd: "2", voz: String(corpo.voz ?? ""), para: String(corpo.nome ?? "") };
+  const l = { titulo: String(corpo.titulo ?? "Trilha").slice(0, 80), estilo: String(corpo.estilo ?? "").slice(0, 900), letra: letra.slice(0, 2900) };
+  const { data: ped, error } = await db
+    .from("musica_pedidos")
+    .insert({ dono_id: donoId, contato_id: null, numero_id: null, telefone: "avulsa", ordem: 1, dados, status: "na_fila", ...l })
+    .select("id")
+    .single();
+  if (error) return json({ ok: false, erro: error.message }, 500);
+  await enviarParaApi(cfg, { id: ped.id, dono_id: donoId, telefone: "avulsa", tentativas: 0, dados, ...l });
+  return json({ ok: true, id: ped.id });
 }
 
 const SUNOAPI = "https://api.sunoapi.org/api/v1";
@@ -675,6 +698,8 @@ Deno.serve(async (req) => {
         return await falhou(req);
       case "status":
         return await status();
+      case "avulsa":
+        return await criarAvulsa(req, cfg);
       case "callback":
         return await callback(req, cfg);
       case "verificar":
