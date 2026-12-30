@@ -2723,7 +2723,27 @@ async function responderIA(db2, donoId, c, bloco) {
     return { erro: `Falha na IA (${cfg.provedor}): ${e.message}`.slice(0, 300) };
   }
 }
-var PEDIDO_COMPROVANTE = 'Leia esta imagem/documento. Responda SOMENTE um JSON: {"e_comprovante_pix": true se for comprovante de Pix/transferência concluída, "valor_centavos": inteiro ou null, "data_hora": "AAAA-MM-DD HH:MM" ou null, "pagador_nome": nome completo de quem pagou ou null, "recebedor_nome": nome de quem recebeu ou null, "recebedor_chave": chave Pix de destino ou null, "id_transacao": ID/E2E da transação ou null, "banco_pagador": texto ou null, "suspeito": true se parecer editado, cortado ou inconsistente, "motivo": curto ou null}';
+var PEDIDO_COMPROVANTE = 'Leia esta imagem/documento. Responda SOMENTE um JSON: {"e_comprovante_pix": true se for comprovante de Pix/transferência concluída, "valor_reais": valor pago como aparece (ex.: "5,99") ou null, "valor_centavos": o mesmo valor em centavos, inteiro (ex.: 599) ou null, "data_hora": "AAAA-MM-DD HH:MM" ou null, "pagador_nome": nome completo de quem pagou ou null, "recebedor_nome": nome de quem recebeu ou null, "recebedor_chave": chave Pix de destino ou null, "id_transacao": ID/E2E da transação ou null, "banco_pagador": texto ou null, "suspeito": true se parecer editado, cortado ou inconsistente, "motivo": curto ou null}';
+function centavosDe(v, reais) {
+  const deTexto = (t) => {
+    const s = t.replace(/[^\d,.-]/g, "");
+    if (!s) return NaN;
+    if (/,\d{1,2}$/.test(s)) return Number(s.replace(/\./g, "").replace(",", ".")) * 100;
+    if (/\.\d{1,2}$/.test(s)) return Number(s.replace(/,/g, "")) * 100;
+    return Number(s.replace(/[.,]/g, ""));
+  };
+  for (const [x, emReais] of [[reais, true], [v, false]]) {
+    if (x === null || x === void 0 || x === "") continue;
+    let n;
+    if (typeof x === "number") n = emReais || !Number.isInteger(x) ? x * 100 : x;
+    else {
+      const t = String(x);
+      n = emReais && !/[.,]/.test(t) ? Number(t.replace(/\D/g, "")) * 100 : deTexto(t);
+    }
+    if (Number.isFinite(n) && n > 0) return Math.round(n);
+  }
+  return null;
+}
 async function lerComprovante(db2, donoId, contatoId, base64, mime) {
   const cfg = await configIA(db2, donoId);
   if (!cfg) return { erro: "Agente de IA não configurado" };
@@ -2797,7 +2817,7 @@ async function lerComprovante(db2, donoId, contatoId, base64, mime) {
     if (!j) return { erro: "a IA não conseguiu ler o comprovante" };
     return {
       e_comprovante_pix: j.e_comprovante_pix === true,
-      valor_centavos: Number.isFinite(Number(j.valor_centavos)) && j.valor_centavos !== null ? Math.round(Number(j.valor_centavos)) : null,
+      valor_centavos: centavosDe(j.valor_centavos, j.valor_reais),
       data_hora: j.data_hora ? String(j.data_hora) : null,
       pagador_nome: j.pagador_nome ? String(j.pagador_nome) : null,
       recebedor_nome: j.recebedor_nome ? String(j.recebedor_nome) : null,
@@ -2899,7 +2919,19 @@ async function conferirComprovante(d, donoId, c, dados) {
     }
     leitura = r;
   }
-  if (!leitura.e_comprovante_pix || !leitura.valor_centavos) return;
+  try {
+    const { data: atual } = await d.db.from("contatos").select("campos").eq("id", c.id).maybeSingle();
+    await d.db.from("contatos").update({ campos: { ...atual?.campos ?? {}, __ultima_leitura: JSON.stringify({ ...leitura, em: (/* @__PURE__ */ new Date()).toISOString() }).slice(0, 1500) } }).eq("id", c.id);
+  } catch (_) {
+  }
+  if (!leitura.e_comprovante_pix || !leitura.valor_centavos) {
+    if (tentativa === 0) await falar(ctx, c, "Recebi! 🙏 Só um instante que já confiro o pagamento e te respondo, tá?");
+    await ctx.store.avisarDono(
+      c,
+      `Chegou uma imagem/PDF depois da chave Pix e a IA não conseguiu confirmar como comprovante (${leitura.e_comprovante_pix ? "valor não lido" : leitura.motivo || "não parece comprovante"}). Confira no banco e, se caiu, toque em ✅ Pagamento caiu no Conversas.`
+    );
+    return;
+  }
   const { data: pg } = c.pix_ativo ? await d.db.from("pagamentos").select("id, valor_centavos, gateway").eq("id", c.pix_ativo.pagamento_id).maybeSingle() : { data: null };
   const pelaChave = pg?.gateway === "chave";
   if (!pelaChave && gw?.gateway === "asaas") {

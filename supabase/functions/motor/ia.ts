@@ -251,7 +251,30 @@ export type LeituraComprovante = {
 };
 
 const PEDIDO_COMPROVANTE =
-  'Leia esta imagem/documento. Responda SOMENTE um JSON: {"e_comprovante_pix": true se for comprovante de Pix/transferência concluída, "valor_centavos": inteiro ou null, "data_hora": "AAAA-MM-DD HH:MM" ou null, "pagador_nome": nome completo de quem pagou ou null, "recebedor_nome": nome de quem recebeu ou null, "recebedor_chave": chave Pix de destino ou null, "id_transacao": ID/E2E da transação ou null, "banco_pagador": texto ou null, "suspeito": true se parecer editado, cortado ou inconsistente, "motivo": curto ou null}';
+  'Leia esta imagem/documento. Responda SOMENTE um JSON: {"e_comprovante_pix": true se for comprovante de Pix/transferência concluída, "valor_reais": valor pago como aparece (ex.: "5,99") ou null, "valor_centavos": o mesmo valor em centavos, inteiro (ex.: 599) ou null, "data_hora": "AAAA-MM-DD HH:MM" ou null, "pagador_nome": nome completo de quem pagou ou null, "recebedor_nome": nome de quem recebeu ou null, "recebedor_chave": chave Pix de destino ou null, "id_transacao": ID/E2E da transação ou null, "banco_pagador": texto ou null, "suspeito": true se parecer editado, cortado ou inconsistente, "motivo": curto ou null}';
+
+/** Valor lido pela IA em qualquer formato: 599, "599", 5.99, "5,99", "R$ 5,99", "1.234,56". */
+export function centavosDe(v: unknown, reais?: unknown): number | null {
+  const deTexto = (t: string) => {
+    const s = t.replace(/[^\d,.-]/g, "");
+    if (!s) return NaN;
+    // "1.234,56" / "5,99" → vírgula decimal; "5.99" → ponto decimal
+    if (/,\d{1,2}$/.test(s)) return Number(s.replace(/\./g, "").replace(",", ".")) * 100;
+    if (/\.\d{1,2}$/.test(s)) return Number(s.replace(/,/g, "")) * 100;
+    return Number(s.replace(/[.,]/g, ""));
+  };
+  for (const [x, emReais] of [[reais, true], [v, false]] as const) {
+    if (x === null || x === undefined || x === "") continue;
+    let n: number;
+    if (typeof x === "number") n = emReais || !Number.isInteger(x) ? x * 100 : x;
+    else {
+      const t = String(x);
+      n = emReais && !/[.,]/.test(t) ? Number(t.replace(/\D/g, "")) * 100 : deTexto(t);
+    }
+    if (Number.isFinite(n) && n > 0) return Math.round(n);
+  }
+  return null;
+}
 
 /** IA com visão lê o comprovante (imagem ou PDF). */
 export async function lerComprovante(db: SupabaseClient, donoId: string, contatoId: string, base64: string, mime: string): Promise<LeituraComprovante | { erro: string }> {
@@ -331,7 +354,7 @@ export async function lerComprovante(db: SupabaseClient, donoId: string, contato
     if (!j) return { erro: "a IA não conseguiu ler o comprovante" };
     return {
       e_comprovante_pix: j.e_comprovante_pix === true,
-      valor_centavos: Number.isFinite(Number(j.valor_centavos)) && j.valor_centavos !== null ? Math.round(Number(j.valor_centavos)) : null,
+      valor_centavos: centavosDe(j.valor_centavos, (j as Record<string, unknown>).valor_reais),
       data_hora: j.data_hora ? String(j.data_hora) : null,
       pagador_nome: j.pagador_nome ? String(j.pagador_nome) : null,
       recebedor_nome: j.recebedor_nome ? String(j.recebedor_nome) : null,

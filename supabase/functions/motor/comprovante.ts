@@ -119,7 +119,20 @@ export async function conferirComprovante(d: Deps, donoId: string, c: M.Contato 
     }
     leitura = r;
   }
-  if (!leitura.e_comprovante_pix || !leitura.valor_centavos) return; // foto qualquer: segue a conversa normal
+  // guarda o que a IA leu (para você conferir em caso de dúvida)
+  try {
+    const { data: atual } = await d.db.from("contatos").select("campos").eq("id", c.id).maybeSingle();
+    await d.db.from("contatos").update({ campos: { ...(atual?.campos ?? {}), __ultima_leitura: JSON.stringify({ ...leitura, em: new Date().toISOString() }).slice(0, 1500) } }).eq("id", c.id);
+  } catch (_) { /* só registro */ }
+  if (!leitura.e_comprovante_pix || !leitura.valor_centavos) {
+    // a chave Pix foi enviada e o cliente mandou imagem/PDF: quase sempre é o comprovante. Nunca fica sem resposta.
+    if (tentativa === 0) await falar(ctx, c, "Recebi! 🙏 Só um instante que já confiro o pagamento e te respondo, tá?");
+    await ctx.store.avisarDono(
+      c,
+      `Chegou uma imagem/PDF depois da chave Pix e a IA não conseguiu confirmar como comprovante (${leitura.e_comprovante_pix ? "valor não lido" : leitura.motivo || "não parece comprovante"}). Confira no banco e, se caiu, toque em ✅ Pagamento caiu no Conversas.`,
+    );
+    return;
+  }
 
   // Pix que o robô mandou pela chave (outro banco): quanto devia pagar e para qual chave
   const { data: pg } = c.pix_ativo
