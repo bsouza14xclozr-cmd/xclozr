@@ -142,6 +142,12 @@ export async function conferirComprovante(d: Deps, donoId: string, c: M.Contato 
     await ctx.store.avisarDono(c, "Comprovante liberado automaticamente (liberar sempre), mas a IA não conseguiu ler o valor. Confira no banco quando puder.");
     return registrarPago(d, ctx, donoId, c, "chave", leitura.id_transacao, await valorCobrado());
   }
+  if (liberarSempre && c.pix_ativo && dados.arquivo === "1" && !leitura.e_comprovante_pix) {
+    // PDF depois da chave Pix: alguns provedores de IA (ex.: endereço intermediário) não repassam o PDF e a IA "não vê" o arquivo.
+    // Com "liberar sempre", um PDF com o Pix aberto conta como comprovante — você confere no banco depois.
+    await ctx.store.avisarDono(c, `Chegou um PDF depois da chave Pix e a IA não conseguiu ler (${leitura.motivo || "sem leitura"}). Liberei automaticamente (liberar sempre). Confira no banco quando puder.`);
+    return registrarPago(d, ctx, donoId, c, "chave", null, await valorCobrado());
+  }
   if (!leitura.e_comprovante_pix || !leitura.valor_centavos) {
     // a chave Pix foi enviada e o cliente mandou imagem/PDF: quase sempre é o comprovante. Nunca fica sem resposta.
     if (tentativa === 0) await falar(ctx, c, "Recebi! 🙏 Só um instante que já confiro o pagamento e te respondo, tá?");
