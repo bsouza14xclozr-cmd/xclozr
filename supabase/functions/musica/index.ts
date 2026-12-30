@@ -226,7 +226,9 @@ function dadosDaMusica(campos: Record<string, string>, n: 1 | 2) {
     estilo: limpa(campos[`${p}estilo`]),
     voz: limpa(campos[`${p}voz`]),
     historia: limpa(campos[`${p}historia`]),
-    letra_propria: String(campos[`${p}letra_propria`] ?? "").trim().slice(0, 2900),
+    // o Suno V5/V6 aceita até 5000 caracteres de letra
+    letra_propria: String(campos[`${p}letra_propria`] ?? "").trim().slice(0, 5000),
+    titulo_proprio: limpa(campos[`${p}titulo_proprio`]).slice(0, 80),
     estilo_suno: String(campos[`${p}estilo_suno`] ?? "").trim().slice(0, 900),
     // áudio que o próprio cliente cantou (caminho "recebidas:..."): o Suno grava seguindo essa melodia
     cover: String(campos[`${p}cover`] ?? "").trim(),
