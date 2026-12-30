@@ -119,11 +119,29 @@ export async function conferirComprovante(d: Deps, donoId: string, c: M.Contato 
     }
     leitura = r;
   }
+  // "liberar sempre" (marcado no bloco de Pix do funil): todo comprovante libera, mesmo com suspeita — você confere depois
+  let liberarSempre = false;
+  {
+    const funilId = c.pix_ativo?.funil_id ?? c.funil_id;
+    const f = funilId ? await ctx.store.funil(funilId) : null;
+    const blocoPix = f?.grafo.nodes.find((n) => n.id === c.pix_ativo?.bloco) ?? f?.grafo.nodes.find((n) => n.data.tipo === "pix" && n.data.config?.liberarSempre);
+    liberarSempre = Boolean(blocoPix?.data.config?.liberarSempre);
+  }
+  const valorCobrado = async () => {
+    if (!c.pix_ativo) return leitura!.valor_centavos ?? 0;
+    const { data } = await d.db.from("pagamentos").select("valor_centavos").eq("id", c.pix_ativo.pagamento_id).maybeSingle();
+    return data?.valor_centavos ?? leitura!.valor_centavos ?? 0;
+  };
+
   // guarda o que a IA leu (para você conferir em caso de dúvida)
   try {
     const { data: atual } = await d.db.from("contatos").select("campos").eq("id", c.id).maybeSingle();
     await d.db.from("contatos").update({ campos: { ...(atual?.campos ?? {}), __ultima_leitura: JSON.stringify({ ...leitura, em: new Date().toISOString() }).slice(0, 1500) } }).eq("id", c.id);
   } catch (_) { /* só registro */ }
+  if (liberarSempre && leitura.e_comprovante_pix && !leitura.valor_centavos) {
+    await ctx.store.avisarDono(c, "Comprovante liberado automaticamente (liberar sempre), mas a IA não conseguiu ler o valor. Confira no banco quando puder.");
+    return registrarPago(d, ctx, donoId, c, "chave", leitura.id_transacao, await valorCobrado());
+  }
   if (!leitura.e_comprovante_pix || !leitura.valor_centavos) {
     // a chave Pix foi enviada e o cliente mandou imagem/PDF: quase sempre é o comprovante. Nunca fica sem resposta.
     if (tentativa === 0) await falar(ctx, c, "Recebi! 🙏 Só um instante que já confiro o pagamento e te respondo, tá?");
@@ -176,6 +194,13 @@ export async function conferirComprovante(d: Deps, donoId: string, c: M.Contato 
   }
   const problemas = problemasDoComprovante(leitura, { esperados, chave, recebedor, usado, agora: new Date(), aceitaMaior });
   if (!problemas.length) return registrarPago(d, ctx, donoId, c, "chave", leitura.id_transacao, leitura.valor_centavos);
+  if (liberarSempre) {
+    await ctx.store.avisarDono(
+      c,
+      `Comprovante liberado automaticamente (liberar sempre): ${brl(leitura.valor_centavos)} de ${leitura.pagador_nome ?? "nome não lido"}. A IA viu: ${problemas.join("; ")}. Confira no banco quando puder.`,
+    );
+    return registrarPago(d, ctx, donoId, c, "chave", leitura.id_transacao, leitura.valor_centavos);
+  }
 
   if (tentativa === 0) await falar(ctx, c, "Recebi seu comprovante! 🙏 Só um instante que já confiro e te respondo, tá?");
   await ctx.store.avisarDono(

@@ -447,6 +447,12 @@ export const BLOCOS: Record<TipoBloco, BlocoDef> = {
         rotulo: "💛 Contribuição livre: aceitar comprovante do valor do produto ou MAIS (modo chave)",
         dica: "Para contra entrega com contribuição (R$10, R$15, R$20…). O valor pago de verdade entra no faturamento.",
       },
+      {
+        tipo: "booleano",
+        chave: "liberarSempre",
+        rotulo: "⚡ Liberar sempre que chegar comprovante (modo chave)",
+        dica: "Entrega na hora mesmo se a IA achar o comprovante editado, com valor diferente ou sem nome. Você recebe um aviso para conferir no banco depois. Foto que não é comprovante continua não liberando.",
+      },
     ],
     padrao: () => ({ produtoId: "", texto: "", esperarMin: 15, expiraMin: 1440 }),
     saidas: () => [
