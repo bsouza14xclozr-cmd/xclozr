@@ -346,7 +346,13 @@ async function criarPedido(req: Request, comoPrevia = false) {
     await db.from("musica_pedidos").update({ status: "erro", erro: "substituída: o cliente pediu outra versão", atualizado_em: new Date().toISOString() }).eq("contato_id", contato.id).eq("status", "previa");
   } else if (!corpo.__ajuste) {
     const janela = new Date(Date.now() - (previa ? 30 : 10) * 60_000).toISOString();
-    const { data: recentes } = await db.from("musica_pedidos").select("id").eq("contato_id", contato.id).gte("criado_em", janela);
+    // só conta pedido ainda em andamento: se o anterior já foi entregue (ou falhou), é uma música nova (ex.: cliente pagou e pediu outra)
+    const { data: recentes } = await db
+      .from("musica_pedidos")
+      .select("id")
+      .eq("contato_id", contato.id)
+      .gte("criado_em", janela)
+      .not("status", "in", "(entregue,erro)");
     if ((recentes ?? []).length) return json({ ok: true, repetido: true });
   }
 
