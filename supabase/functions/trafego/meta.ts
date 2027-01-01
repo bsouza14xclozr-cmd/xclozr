@@ -19,7 +19,11 @@ async function pedir<T>(url: string, token: string, init?: RequestInit): Promise
     signal: AbortSignal.timeout(30_000),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j?.error) throw new ErroMeta(j?.error?.message ?? `Meta respondeu ${r.status}`, j?.error?.code);
+  if (!r.ok || j?.error) {
+    const e = j?.error ?? {};
+    const detalhe = [e.error_user_title, e.error_user_msg, e.error_subcode ? `subcode ${e.error_subcode}` : ""].filter(Boolean).join(" · ");
+    throw new ErroMeta(`${e.message ?? `Meta respondeu ${r.status}`}${detalhe ? ` — ${detalhe}` : ""}`, e.code);
+  }
   return j as T;
 }
 
@@ -217,7 +221,20 @@ export async function agir(
   }
 
   try {
-    await pedir(`${GRAPH}/${id}`, cfg.token, { method: "POST", body: corpo, headers: { "content-type": "application/x-www-form-urlencoded" } });
+    try {
+      await pedir(`${GRAPH}/${id}`, cfg.token, { method: "POST", body: corpo, headers: { "content-type": "application/x-www-form-urlencoded" } });
+    } catch (e) {
+      // O Meta revalida o criativo ao mudar o status do anúncio e, com token de usuário do sistema,
+      // recusa anúncios de WhatsApp ("O número do WhatsApp é obrigatório", subcode 2446880).
+      // Se o anúncio é o único ligado no conjunto, pausar/ativar o conjunto tem o mesmo efeito.
+      const msg = String((e as Error).message);
+      if (nivel !== "anuncio" || acao === "orcamento" || !msg.includes("2446880") || !obj.conjunto_id) throw e;
+      const { data: irmaos } = await db.from("meta_anuncios").select("id").eq("conjunto_id", obj.conjunto_id).neq("id", id).neq("status", "PAUSED");
+      if ((irmaos ?? []).length > 0) throw new Error(`${msg} (o conjunto tem outros anúncios ligados; pause pelo Gerenciador)`);
+      await pedir(`${GRAPH}/${obj.conjunto_id}`, cfg.token, { method: "POST", body: corpo, headers: { "content-type": "application/x-www-form-urlencoded" } });
+      await db.from("meta_conjuntos").update({ status: para, atualizado_em: new Date().toISOString() }).eq("id", obj.conjunto_id);
+      extra = { ...extra, motivo: `${extra.motivo ?? ""} [aplicado no conjunto ${obj.conjunto_id}]`.trim() };
+    }
   } catch (e) {
     await db.from("meta_acoes").insert({ dono_id: donoId, objeto_id: id, nivel, nome: obj.nome, acao, de, para, origem, ok: false, erro: String((e as Error).message).slice(0, 300), regra_id: extra.regraId ?? null, motivo: extra.motivo ?? null });
     throw e;
