@@ -819,10 +819,10 @@ async function executarBloco(ctx, c, funil, n, ultimaMensagem) {
           valorCentavos: cobrado.preco_centavos,
           esperaMs: 1200
         });
-        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __pediu_comprovante: "" } });
+        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __chave_pix_valor: chaveWpp, __pediu_comprovante: "" } });
       } else if (modoChave && cfg.botaoPix === false) {
         await enviar(ctx, c, { tipo: "texto", texto: chaveWpp, esperaMs: 1200 });
-        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __pediu_comprovante: "" } });
+        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __chave_pix_valor: chaveWpp, __pediu_comprovante: "" } });
       } else if (modoChave) {
         try {
           const saidaPix = {
@@ -846,7 +846,7 @@ async function executarBloco(ctx, c, funil, n, ultimaMensagem) {
           await enviar(ctx, c, { tipo: "texto", texto: `Chave Pix (${NOME_TIPO_CHAVE[tipoDaChave(chaveWpp)]}) para pagar *${brl(cobrado.preco_centavos)}* 👇`, esperaMs: 800 });
           await enviar(ctx, c, { tipo: "texto", texto: chaveWpp, esperaMs: 900 });
         }
-        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __pediu_comprovante: "" } });
+        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __chave_pix_valor: chaveWpp, __pediu_comprovante: "" } });
       } else if (pix.link) {
         await enviar(ctx, c, { tipo: "texto", texto: `👉 Toque no link para abrir o Pix (o código *copia e cola* e o QR Code estão lá):
 ${pix.link}`, esperaMs: 800 });
@@ -1223,7 +1223,7 @@ async function executarAgendamento(ctx, c, tipo, dados) {
   if (tipo === "lembrete_amanha") {
     if (!c.robo_ativo || await ctx.store.jaComprou(c)) return;
     const nome = c.nome ? `, ${c.nome.split(" ")[0]}` : "";
-    const chave = c.pix_ativo ? String(c.campos.__chave_pix ?? "") : "";
+    const chave = c.pix_ativo ? String(c.campos.__chave_pix_valor ?? "") : "";
     const padrao = chave ? `Bom dia${nome}! ☀️💛 Passando como a gente combinou ontem.
 
 Se já puder, é só fazer o Pix na chave:
@@ -1274,6 +1274,7 @@ async function pixPago(ctx, c, pagamentoId) {
   await ctx.store.cancelarAgendamentos(c);
   const camposPago = { ...c.campos };
   delete camposPago.__chave_pix;
+  delete camposPago.__chave_pix_valor;
   delete camposPago.__pediu_comprovante;
   await patch(ctx, c, { pix_ativo: null, aguardando: null, finalizado: false, campos: camposPago });
   const funil = await ctx.store.funil(ativo.funil_id);

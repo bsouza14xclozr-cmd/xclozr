@@ -617,11 +617,11 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
           valorCentavos: cobrado.preco_centavos,
           esperaMs: 1200,
         });
-        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __pediu_comprovante: "" } });
+        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __chave_pix_valor: chaveWpp, __pediu_comprovante: "" } });
       } else if (modoChave && cfg.botaoPix === false) {
         // só a chave escrita, numa mensagem sozinha (fácil de copiar). O botão do WhatsApp só aparece para quem tem o número salvo.
         await enviar(ctx, c, { tipo: "texto", texto: chaveWpp, esperaMs: 1200 });
-        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __pediu_comprovante: "" } });
+        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __chave_pix_valor: chaveWpp, __pediu_comprovante: "" } });
       } else if (modoChave) {
         try {
           const saidaPix: Saida = {
@@ -647,7 +647,7 @@ async function executarBloco(ctx: Ctx, c: Contato, funil: Funil, n: No, ultimaMe
           await enviar(ctx, c, { tipo: "texto", texto: `Chave Pix (${NOME_TIPO_CHAVE[tipoDaChave(chaveWpp)]}) para pagar *${brl(cobrado.preco_centavos)}* 👇`, esperaMs: 800 });
           await enviar(ctx, c, { tipo: "texto", texto: chaveWpp, esperaMs: 900 });
         }
-        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __pediu_comprovante: "" } });
+        await patch(ctx, c, { campos: { ...c.campos, __chave_pix: ctx.store.agora().toISOString(), __chave_pix_valor: chaveWpp, __pediu_comprovante: "" } });
       } else if (pix.link) {
         // gateway de link (LivePix): a página tem o Pix copia e cola e o QR Code
         await enviar(ctx, c, { tipo: "texto", texto: `👉 Toque no link para abrir o Pix (o código *copia e cola* e o QR Code estão lá):\n${pix.link}`, esperaMs: 800 });
@@ -1096,7 +1096,8 @@ export async function executarAgendamento(ctx: Ctx, c: Contato, tipo: string, da
   if (tipo === "lembrete_amanha") {
     if (!c.robo_ativo || (await ctx.store.jaComprou(c))) return;
     const nome = c.nome ? `, ${c.nome.split(" ")[0]}` : "";
-    const chave = c.pix_ativo ? String(c.campos.__chave_pix ?? "") : "";
+    // __chave_pix guarda QUANDO a chave foi enviada (data); o valor da chave fica em __chave_pix_valor
+    const chave = c.pix_ativo ? String(c.campos.__chave_pix_valor ?? "") : "";
     const padrao = chave
       ? `Bom dia${nome}! ☀️💛 Passando como a gente combinou ontem.\n\nSe já puder, é só fazer o Pix na chave:\n${chave}\n\nPagou, me manda o print do comprovante que eu te envio na hora! 🥰`
       : `Bom dia${nome}! ☀️💛 Passando como a gente combinou ontem. Quer que eu te mande o Pix agora pra você garantir o seu?`;
@@ -1152,6 +1153,7 @@ export async function pixPago(ctx: Ctx, c: Contato, pagamentoId: string) {
   // pagou: a conversa deixa de estar "esperando comprovante da chave"
   const camposPago = { ...c.campos };
   delete camposPago.__chave_pix;
+  delete camposPago.__chave_pix_valor;
   delete camposPago.__pediu_comprovante;
   await patch(ctx, c, { pix_ativo: null, aguardando: null, finalizado: false, campos: camposPago });
   const funil = await ctx.store.funil(ativo.funil_id);
